@@ -1,0 +1,70 @@
+---
+import Alert from '@popupcity/ui/src/components/Alert.astro';
+import Text from '@popupcity/ui/src/components/Text.astro';
+import { deleteIdea, listIdeas, setIdeaStatus } from '../../src/ideas.ts';
+import { sentence } from '../../src/text.ts';
+import IdeaCard from '../components/IdeaCard.astro';
+import Hint from '../components/Hint.astro';
+import ValueButton from '../components/ValueButton.astro';
+import { ideaBookmarklet } from '../../src/idea-bookmarklet.ts';
+import PageHeader from '../components/PageHeader.astro';
+import { content, root } from '../lib/data.ts';
+import { CHIP } from '../lib/ui.ts';
+import Shell from '../layouts/Shell.astro';
+
+let error = '';
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const intent = String(form.get('intent') ?? '');
+  const folder = String(form.get('folder') ?? '');
+  try {
+    if (intent === 'approve') await setIdeaStatus(root, content, folder, 'approved', undefined, Astro.locals.user);
+    else if (intent === 'unapprove') await setIdeaStatus(root, content, folder, 'new', undefined, Astro.locals.user);
+    else if (intent === 'delete') await deleteIdea(root, content, String(form.get('variant') ?? ''));
+    else error = 'Unknown action.';
+    if (!error) return Astro.redirect('/ideas', 303);
+  } catch (err) {
+    error = sentence(err instanceof Error ? err.message : String(err));
+  }
+}
+
+const ideas = listIdeas(root);
+const grid = 'columns-1 gap-x-4 md:gap-x-8 sm:columns-2 lg:columns-3 [&>*]:mb-4 md:[&>*]:mb-8 [&>*]:break-inside-avoid';
+const count = (statuses: string[]) => ideas.filter((idea) => statuses.includes(idea.status)).length;
+const filters = [
+  { value: 'open', name: 'Open', tone: 'ink', dim: false, total: count(['new', 'approved']) },
+  { value: 'approved', name: 'Approved', tone: 'info', dim: false, total: count(['approved']) },
+  { value: 'made', name: 'Made', tone: 'ok', dim: false, total: count(['made']) }
+] as const;
+---
+
+<Shell title="Ideas">
+  <div data-view="ideas" class="flex flex-col gap-4 md:gap-8">
+    <PageHeader title="Ideas" />
+    {error && <Alert>{error}</Alert>}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div id="idea-filter" role="group" aria-label="Show" class="flex flex-wrap gap-3">
+        {
+          filters.map((filter) => (
+            <button type="button" data-show={filter.value} aria-pressed={filter.value === 'open' ? 'true' : 'false'} class={`${CHIP} cursor-pointer px-4`}>
+              <span aria-hidden="true" data-tone={filter.tone} class:list={['size-2 rounded-full bg-(--tone)', filter.dim && 'opacity-(--dim)']}></span>
+              {filter.name}
+              <span class="tabular-nums">{filter.total}</span>
+            </button>
+          ))
+        }
+      </div>
+      <div class="flex items-center gap-2">
+        <ValueButton href={ideaBookmarklet(Astro.url.origin)} external={false} draggable="true" onclick="return false">Save to Bombarie</ValueButton>
+        <Hint text="Drag this to your bookmarks bar. On any page, click it to save that page as an idea; select text first to keep it as notes." />
+      </div>
+    </div>
+    <ul id="idea-grid" class={grid}>{ideas.map((idea) => <IdeaCard idea={idea} />)}</ul>
+    <Text variant="body" class="text-ink-soft" id="idea-empty" hidden>Nothing here.</Text>
+  </div>
+  <Fragment slot="after">
+    <script>
+      import '../scripts/ideas.ts';
+    </script>
+  </Fragment>
+</Shell>

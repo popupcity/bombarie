@@ -1,0 +1,28 @@
+---
+import Card from '@popupcity/ui/src/components/Card.astro';
+import Heading from '@popupcity/ui/src/components/Heading.astro';
+import Icon from '@popupcity/ui/src/components/Icon.astro';
+import Text from '@popupcity/ui/src/components/Text.astro';
+import type { Referrer } from '../../src/insights.ts';
+import PlatformMark from './PlatformMark.astro';
+
+interface Props {
+  sources: Referrer[];
+}
+const { sources } = Astro.props;
+---
+
+<div class="flex flex-col gap-4">
+  <div class="flex min-h-10 items-center">
+    <Heading variant="block" as="h2">Website visitors from</Heading>
+  </div>
+  <Card as="ul" variant="bare" class="divide-y divide-line">
+    {sources.map((source) => (
+      <li class="flex items-center gap-3 p-4 md:p-6">
+        {source.platform ? <PlatformMark platform={source.platform} class="size-6" /> : <span class="flex size-6 shrink-0 items-center justify-center text-ink-soft"><Icon name="link-simple" /></span>}
+        <Text as="span" variant="small" class="min-w-0 flex-1 truncate">{source.label}</Text>
+        <span class="shrink-0 tabular-nums">{source.visitors.toLocaleString('en-GB')}</span>
+      </li>
+    ))}
+  </Card>
+</div>

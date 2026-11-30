@@ -1,0 +1,249 @@
+---
+import Text from '@popupcity/ui/src/components/Text.astro';
+import Button from '@popupcity/ui/src/components/Button.astro';
+import Chip from '../../components/Chip.astro';
+import { connectProblem } from '../../../src/connect.ts';
+import { channelInfos, channelPosts, loadChannels, removeChannel, renameChannel, setFeed, setHandle } from '../../../src/channels.ts';
+import { appsPath, readApp, readTokens, tokensPath } from '../../../src/secrets.ts';
+import { readFeed, refreshFeed } from '../../../src/feed.ts';
+import { listSites, saveUmami } from '../../../src/umami.ts';
+import type { UmamiSite } from '../../../src/umami.ts';
+import { readStats } from '../../../src/stats.ts';
+import { shortDay, zoneName } from '../../../src/time.ts';
+import { EXPORT_NAMES, MAX_EXPORT_BYTES, countedTo, parseExport, saveExport } from '../../../src/substack.ts';
+import { PLATFORM_LABEL } from '../../../src/types.ts';
+import { sentence } from '../../../src/text.ts';
+import ConfirmDialog from '../../components/ConfirmDialog.astro';
+import ActionRow from '../../components/ActionRow.astro';
+import ValueButton from '../../components/ValueButton.astro';
+import ChannelForm from '../../components/ChannelForm.astro';
+import Field from '../../components/Field.astro';
+import Dropzone from '../../components/Dropzone.astro';
+import ChannelMark from '../../components/ChannelMark.astro';
+import Heading from '@popupcity/ui/src/components/Heading.astro';
+import TitleField from '../../components/TitleField.astro';
+import { appKey, appSaved, channelState, disconnect, callbackUrl, refreshPhoto, saveApp, setOutcome, startConnect, takeOutcome } from '../../lib/connect.ts';
+import { loadConnections, root } from '../../lib/data.ts';
+import { STATIC_CHIP } from '../../lib/ui.ts';
+import Shell from '../../layouts/Shell.astro';
+
+const key = decodeURIComponent(Astro.params.name ?? '');
+const channels = loadChannels(root);
+const channel = channels[key];
+if (!channel) return new Response('Not found', { status: 404 });
+const here = `/channels/${encodeURIComponent(key)}`;
+
+let failure = '';
+let typed: string | undefined;
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData();
+  const intent = String(form.get('intent') ?? '');
+  try {
+    if (intent === 'save') {
+      if (form.has('umami')) typed = String(form.get('umami'));
+      const text = (name: string) => String(form.get(name) ?? '');
+      const messages: string[] = ['Saved.'];
+      await renameChannel(root, key, text('name'));
+      if (channel.platform === 'instagram') await setHandle(root, key, text('handle'));
+      if (channel.platform === 'website' && text('feed').trim() === '' && text('umami').trim() === '') throw new Error('fill in a feed address or an Umami address');
+      if (form.has('feed')) {
+        await setFeed(root, key, text('feed'));
+        const address = loadChannels(root)[key]?.feed;
+        if (address) {
+          const result = await refreshFeed(root, key, address, fetch, new Date());
+          if (result.error) throw new Error(`saved, but the feed could not be read: ${result.error}`);
+          messages[0] = 'Saved and read.';
+        } else if (channel.feed) messages[0] = 'Saved. The feed is removed.';
+      }
+      if (form.has('umami') && (channel.umami || text('umami').trim() !== '' || text('umamiKey') !== '')) {
+        const saved = await saveUmami(root, tokensPath(), key, { address: text('umami'), key: text('umamiKey'), site: text('site') }, fetch);
+        if (saved.sites.length > 0 && !saved.site) messages[0] = 'Saved. Now choose the website in Umami.';
+        else if (saved.site) messages[0] = 'Saved. The visits are read within a minute.';
+      }
+      if (form.has('clientId') && text('clientId') !== '') {
+        await saveApp(channel.platform, { clientId: text('clientId'), clientSecret: text('clientSecret'), configId: text('configId') }, Astro.url.origin);
+      }
+      if (form.has('connect') && connectProblem(channel) === null) return Astro.redirect(await startConnect(root, key, Astro.url.origin), 303);
+      setOutcome({ name: key, ok: true, message: messages[0]! });
+      return Astro.redirect(here, 303);
+    }
+    if (intent === 'delete') {
+      await disconnect(key);
+      await removeChannel(root, key);
+      setOutcome({ name: '', ok: true, message: 'Channel deleted.' });
+      return Astro.redirect('/channels', 303);
+    }
+    if (intent === 'photo' || intent === 'disconnect') {
+      const message = intent === 'photo' ? await refreshPhoto(root, key) : await disconnect(key);
+      setOutcome({ name: key, ok: true, message });
+      return Astro.redirect(here, 303);
+    }
+    if (intent === 'statistics' && channel.platform === 'substack') {
+      const files = form.getAll('file').filter((file): file is File => file instanceof File && file.size > 0);
+      if (files.length === 0) throw new Error('choose the CSV files first');
+      const reads = await Promise.all(
+        files.map(async (file) => {
+          try {
+            if (file.size > MAX_EXPORT_BYTES) throw new Error('the file is over 1 MB');
+            return parseExport(await file.text());
+          } catch (err) {
+            throw new Error(`nothing is read, ${file.name}: ${err instanceof Error ? err.message : String(err)}`);
+          }
+        })
+      );
+      for (const read of reads) await saveExport(root, key, read, { items: readFeed(root, key)?.items ?? [], feed: channel.feed });
+      const names = [...new Set(reads.map((read) => EXPORT_NAMES[read.kind].toLowerCase()))];
+      setOutcome({ name: key, ok: true, message: `Read: ${names.join(', ')}.` });
+      return Astro.redirect(here, 303);
+    }
+    if (intent === 'connect') return Astro.redirect(await startConnect(root, key, Astro.url.origin), 303);
+    failure = 'Unknown action.';
+  } catch (err) {
+    failure = sentence(err instanceof Error ? err.message : String(err));
+  }
+}
+
+const outcome = takeOutcome();
+const toast = failure ? { tone: 'bad' as const, text: failure } : outcome && (outcome.name === key || outcome.name === '') ? { tone: outcome.ok ? ('ok' as const) : ('bad' as const), text: sentence(outcome.message) } : null;
+const info = channelInfos(channels).find((candidate) => candidate.name === key)!;
+const problem = (await loadConnections())[key];
+const fit = connectProblem(channel) === null;
+let tokens: Awaited<ReturnType<typeof readTokens>> = {};
+try {
+  tokens = await readTokens(tokensPath());
+} catch {
+  tokens = {};
+}
+const until = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+const expires = tokens[key]?.expiresAt;
+const inUse = channelPosts(root, key);
+const validity = expires ? `Token valid until ${until.format(expires)}.` : 'Token has no expiry date.';
+const savedId = await appSaved(channel.platform).catch(() => null);
+const state = channelState(channel, problem, tokens[key]);
+const instagram = channel.platform === 'instagram';
+const facebook = channel.platform === 'facebook';
+const threads = channel.platform === 'threads';
+const meta = instagram || facebook;
+const savedConfig = meta ? ((await readApp(appsPath(), appKey(channel.platform)).catch(() => null))?.configId ?? '') : '';
+const redirectUri = callbackUrl(Astro.url.origin);
+const hasFeed = channel.platform === 'substack' || channel.platform === 'website';
+const website = channel.platform === 'website';
+let sites: UmamiSite[] = [];
+let umamiProblem = '';
+if (website && channel.umami && tokens[key]) {
+  try {
+    sites = await listSites(channel.umami, tokens[key].accessToken, fetch);
+  } catch (err) {
+    umamiProblem = sentence(err instanceof Error ? err.message : String(err));
+  }
+}
+const visited = website ? readStats(root, key, 'days').at(-1)?.date : undefined;
+const connected = Boolean(tokens[key]) && !state.broken;
+const note = connected
+  ? facebook
+    ? ''
+    : validity
+  : state.broken && (instagram || threads)
+    ? 'The connection stopped working. Connect again.'
+    : facebook
+      ? 'Give this channel the exact name of the page if you share more than one.'
+      : instagram || threads
+        ? ''
+        : problem
+          ? sentence(problem)
+          : validity;
+
+const stored = hasFeed ? readFeed(root, key) : null;
+const feedFile = stored && stored.source === channel.feed ? stored : null;
+const substack = channel.platform === 'substack';
+const counted = (Object.keys(EXPORT_NAMES) as (keyof typeof EXPORT_NAMES)[]).map((kind) => [EXPORT_NAMES[kind], substack ? countedTo(root, key, kind) : undefined] as const);
+const EXPORTS = 'Download these in the statistics of your Substack and drop them here, together or one by one: the total of subscribers (a file named followers), the traffic for 90 days or less (traffic), the table of posts (email_stats) and the countries of your audience (audience_location, upload it soon after downloading). The subscriber list with e-mail addresses is not needed.';
+---
+
+<Shell title={info.label}>
+  <div class="flex flex-col gap-4 md:gap-8">
+    <header class="flex h-12 md:h-20 items-center">
+      <Heading variant="page" as="h1" class="sr-only">{info.label}</Heading>
+      <div class="min-w-0 flex-1">
+        <TitleField form="channel-form" name="name" value={info.label} required pattern=".*[A-Za-z0-9À-ÿ].*" />
+      </div>
+    </header>
+    {toast && <div hidden data-toast={toast.text} data-tone={toast.tone} />}
+    <ChannelForm formId="channel-form" platform={channel.platform} handle={channel.handle ?? ''} feed={channel.feed ?? ''} umami={website ? { address: (failure ? typed : undefined) ?? channel.umami ?? '', keySaved: Boolean(tokens[key]), sites, site: channel.site } : undefined} setup={fit ? { clientId: savedId ?? '', secretSaved: savedId !== null, configId: savedConfig, redirectUri } : undefined} remove={{ id: 'delete-channel', label: 'Delete channel', blocked: inUse > 0 ? `${inUse} ${inUse === 1 ? 'post uses' : 'posts use'} this channel, so it cannot be deleted.` : undefined }}>
+      <input slot="top" type="hidden" name="intent" value="save" />
+      <div slot="identity" class={`${STATIC_CHIP} pl-1`}>
+        <ChannelMark channel={info} size="lg" on="surface" />
+        <span>{PLATFORM_LABEL[channel.platform]}</span>
+      </div>
+      {fit && !problem && channel.platform === 'linkedin' && (
+        <Button slot="identity" type="submit" form="connection-form" name="intent" value="photo" variant="outline">Refresh photo</Button>
+      )}
+      {
+        hasFeed && (
+          <Text slot="rows" variant="small" class="text-ink-soft">
+            {website && !channel.feed ? 'No feed.' : feedFile ? `${feedFile.items.length} ${feedFile.items.length === 1 ? 'post' : 'posts'} kept.${feedFile.fetchedAt ? ` Last read ${new Date(feedFile.fetchedAt).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: zoneName() })}.` : ''}` : 'Not read yet.'}
+            {feedFile?.error ? ` ${sentence(feedFile.error)}` : ''}
+          </Text>
+        )
+      }
+      {
+        website && channel.umami && (
+          <Text slot="rows" variant="small" class="text-ink-soft">
+            {umamiProblem || (visited ? `Visits kept to ${shortDay(visited, new Date())}.` : channel.site ? 'Visits not read yet.' : 'Choose the website in Umami.')}
+          </Text>
+        )
+      }
+      {
+        substack && (
+          <Fragment slot="fields">
+            <Field label="Statistics" hint={EXPORTS}>
+              <ul class="grid grid-cols-3 gap-3 sm:grid-cols-5">
+                {counted.map(([label, to]) => (
+                  <li class="flex aspect-square min-w-0 flex-col items-center justify-center gap-2 rounded-lg bg-surface p-2 text-center ring-1 ring-line ring-inset">
+                    <Text variant="small">{label}</Text>
+                    <Text variant="small" class="text-ink-soft tabular-nums">{to ? shortDay(to, new Date()) : '–'}</Text>
+                  </li>
+                ))}
+                <li class="contents">
+                  <Dropzone id="statistics-dropzone" inputId="statistics-file" name="file" form="statistics-form" accept=".csv,text/csv" icon="upload-simple" title="Add CSV" />
+                </li>
+              </ul>
+            </Field>
+          </Fragment>
+        )
+      }
+      {
+        !hasFeed && (
+          <Fragment slot="rows">
+            <ActionRow label="Status">
+              <Chip size="control" tone={state.broken ? 'warn' : connected ? 'ok' : 'ink'}>{state.broken ? 'Reconnect' : connected ? 'Connected' : 'Not connected'}</Chip>
+            </ActionRow>
+            {note && <Text variant="small" class="text-ink-soft">{note}</Text>}
+            {fit && tokens[key] && (
+              <ActionRow label="Access">
+                <ValueButton type="submit" form="connection-form" name="intent" value="disconnect" external={false}>Disconnect</ValueButton>
+              </ActionRow>
+            )}
+          </Fragment>
+        )
+      }
+      <Fragment slot="actions">
+        {
+          fit && (!tokens[key] || state.broken) ? (
+            <Button type="submit" form="channel-form" name="connect" value="1" data-pending="Saving…">{tokens[key] ? 'Save and reconnect' : 'Save and connect'}</Button>
+          ) : (
+            <Button type="submit" form="channel-form" data-pending="Saving…">Save</Button>
+          )
+        }
+        <form id="connection-form" method="post" hidden></form>
+        {substack && <form id="statistics-form" method="post" enctype="multipart/form-data" hidden><input type="hidden" name="intent" value="statistics" /></form>}
+      </Fragment>
+    </ChannelForm>
+    <ConfirmDialog id="delete-channel" title={`Delete ${info.label} on ${PLATFORM_LABEL[info.platform]}?`} intent="delete" variant={key} confirm="Delete">
+      This removes the channel and its connection. Posts are not touched, but a channel with posts cannot be deleted.
+    </ConfirmDialog>
+  </div>
+</Shell>
+<script>
+  import '../../scripts/csv-drop.ts';
+</script>

@@ -1,0 +1,25 @@
+---
+import Icon from '@popupcity/ui/src/components/Icon.astro';
+import Text from '@popupcity/ui/src/components/Text.astro';
+import type { CardModel } from '../../src/calendar.ts';
+
+interface Props {
+  results: NonNullable<CardModel['results']>;
+  class?: string;
+}
+const { results, class: className } = Astro.props;
+const shown = [
+  { icon: 'eye' as const, value: results.views, said: results.views === 1 ? 'view' : 'views' },
+  { icon: 'share-fat' as const, value: results.passed, said: results.passed === 1 ? 'share' : 'shares' }
+].flatMap(({ value, ...rest }) => (value === undefined ? [] : [{ ...rest, value: value.toLocaleString('en-GB') }]));
+---
+
+<Text as="span" variant="fine" class={['flex shrink-0 items-center gap-3 text-ink-soft tabular-nums', className].filter(Boolean).join(' ')}>
+  {shown.map((result) => (
+    <span title={`${result.value} ${result.said}`} class="relative z-10 flex items-center gap-1">
+      <Icon name={result.icon} />
+      {result.value}
+      <span class="sr-only">{result.said}</span>
+    </span>
+  ))}
+</Text>

@@ -1,0 +1,80 @@
+---
+import Alert from '@popupcity/ui/src/components/Alert.astro';
+import Card from '@popupcity/ui/src/components/Card.astro';
+import Heading from '@popupcity/ui/src/components/Heading.astro';
+import Text from '@popupcity/ui/src/components/Text.astro';
+import { PLATFORM_LABEL } from '../../src/types.ts';
+import type { CardModel } from '../../src/calendar.ts';
+import { sentence } from '../../src/text.ts';
+import { coverLabel, isCover, mediaKind } from '../../src/types.ts';
+import { cardActions, MENU, postHref, QUIET } from '../lib/ui.ts';
+import Icon from '@popupcity/ui/src/components/Icon.astro';
+import CardActions from './CardActions.astro';
+import ChannelMark from './ChannelMark.astro';
+import StatusBadge from './StatusBadge.astro';
+import TopMark from './TopMark.astro';
+import CardResults from './CardResults.astro';
+
+interface Props {
+  card: CardModel;
+  showTime?: boolean;
+  siblings?: number;
+  menu?: string;
+}
+const { card, showTime = true, siblings = 1, menu } = Astro.props;
+const hasMenu = menu !== undefined && cardActions(card).any;
+const menuId = `menu-${menu}`;
+const folder = card.id.split('/')[0] ?? '';
+const [first, ...others] = card.images;
+const source = (name: string): string => `/img/${encodeURIComponent(folder)}/${encodeURIComponent(name.replace(/\.cover\.jpg$/i, ''))}`;
+const firstLine = card.text.split('\n').find((line) => line.trim() !== '') ?? '';
+---
+
+<li data-channel={card.channel} draggable={cardActions(card).movable ? 'true' : undefined} data-drag-id={cardActions(card).movable ? card.id : undefined} data-drag-day={card.day} data-drag-time={card.time} class="md:grid md:grid-cols-[48px_minmax(0,1fr)] md:gap-4">
+  <time class="relative hidden h-8 items-center self-start text-sm text-ink-soft tabular-nums md:mt-6 md:flex">
+    {showTime ? card.time : ''}
+  </time>
+  <Card data-drag-card interactive alert={Boolean(card.problem)} class:list={['@container relative', first && 'overflow-hidden after:pointer-events-none after:absolute after:inset-0 after:rounded-xl after:[box-shadow:inherit]']}>
+    <div class:list={['grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-3 gap-y-4', first && 'pr-24 @sm:min-h-37 @sm:pr-36 @sm:md:min-h-33']}>
+      <div class="col-start-1 row-start-1 flex min-h-8 min-w-0 items-center gap-4 text-sm text-ink-soft">
+        <time class="tabular-nums md:hidden">{card.time}</time>
+        <span class="flex min-w-0 items-center gap-2">
+          <span title={`${card.label} on ${PLATFORM_LABEL[card.platform]}`} class="inline-flex shrink-0"><ChannelMark channel={card} size="sm" on="surface" /></span>
+          <span class="truncate @max-sm:sr-only">{card.label}</span>
+          {card.type && <span class="shrink-0 rounded-sm bg-track px-2 py-1 text-xs capitalize">{card.type}</span>}
+        </span>
+      </div>
+      <div class="contents @xl:col-start-2 @xl:row-start-1 @xl:flex @xl:items-center @xl:gap-2">
+        <span class="col-span-2 row-start-3 flex flex-wrap items-center gap-2 text-sm">
+          <StatusBadge status={card.status} manual={card.manual} feed={card.feed} />
+          {card.top !== undefined && <TopMark views={card.top} />}
+          {card.feed && <Icon name="arrow-square-out" class="text-ink-soft" />}
+        </span>
+        {hasMenu && (
+          <button type="button" popovertarget={menuId} aria-label="Actions" title="Actions" class:list={[QUIET, 'relative z-10 col-start-2 row-start-1 -mr-2 size-8 text-lg']}><Icon name="dots-three" weight="bold" /></button>
+        )}
+      </div>
+      <div class="col-span-2 row-start-2 flex min-w-0 flex-col gap-2">
+        <Heading variant="card" as="p" class="truncate"><a href={card.url ?? postHref(card.id)} target={card.url ? '_blank' : undefined} rel={card.url ? 'noopener' : undefined} class="outline-none after:absolute after:inset-0 after:rounded-xl">{card.campaign}</a></Heading>
+        <Text variant="small" class:list={['truncate', firstLine ? 'text-ink-soft' : 'text-ink-faint']}>{firstLine || 'No text.'}</Text>
+        {card.problem && <Alert variant="plain" role="note">{sentence(card.problem)}</Alert>}
+      </div>
+      {card.results && <CardResults results={card.results} class="col-span-2 row-start-4 justify-self-start @md:row-start-3 @md:justify-self-end @xl:justify-self-start" />}
+      {
+        first && (
+          <div class="absolute inset-y-0 right-0 w-24 @sm:w-36">
+            <img data-photo src={`/img/${encodeURIComponent(folder)}/${encodeURIComponent(first)}?w=384`} alt="" loading="lazy" data-full={source(first)} data-full-kind={mediaKind(first)} data-full-set={card.id} class="transition-opacity absolute inset-0 size-full cursor-zoom-in object-cover" />
+            {isCover(first) && <span class="absolute top-2 left-2 rounded-sm bg-veil px-2 py-1 text-xs text-white @sm:top-auto @sm:bottom-2">{coverLabel(first)}</span>}
+            {others.length > 0 && <span class="absolute right-2 bottom-2 rounded-sm bg-veil px-2 py-1 text-xs text-white tabular-nums">+{others.length}</span>}
+            {others.map((name) => <span hidden data-full={source(name)} data-full-kind={mediaKind(name)} data-full-set={card.id} />)}
+          </div>
+        )
+      }
+    </div>
+    {hasMenu && (
+      <div id={menuId} popover data-float="end" class:list={[MENU, 'w-60']}>
+        <CardActions card={card} siblings={siblings} />
+      </div>
+    )}
+  </Card>
+</li>

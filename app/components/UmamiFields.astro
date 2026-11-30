@@ -1,0 +1,35 @@
+---
+import Icon from '@popupcity/ui/src/components/Icon.astro';
+import Input from '@popupcity/ui/src/components/Input.astro';
+import type { UmamiSite } from '../../src/umami.ts';
+import { quiet } from '../lib/ui.ts';
+import Field from './Field.astro';
+
+interface Props {
+  address?: string;
+  keySaved?: boolean;
+  sites?: UmamiSite[];
+  site?: string | undefined;
+}
+const { address = '', keySaved = false, sites = [], site } = Astro.props;
+---
+
+<Field label="Umami address" for="umami" hint="Where your Umami runs. With it, Stats shows the visits to this website.">
+  <Input id="umami" name="umami" label="Umami address" value={address} placeholder="https://umami.example.com" {...quiet} />
+</Field>
+<Field label="Umami API key" for="umamiKey" hint="Make one in Umami under your profile: Settings, then API keys.">
+  <Input id="umamiKey" name="umamiKey" type="password" label="Umami API key" value={keySaved ? '••••••••••••••••' : ''} {...quiet} />
+</Field>
+{
+  sites.length > 1 && (
+    <Field label="Website in Umami" for="site">
+      <span class="relative block">
+        <Input as="select" id="site" name="site" label="Website in Umami" class="cursor-pointer appearance-none pr-12">
+          {!site && <option value="">Choose a website</option>}
+          {sites.map((entry) => <option value={entry.id} selected={entry.id === site}>{entry.name}</option>)}
+        </Input>
+        <Icon name="caret-down" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2" />
+      </span>
+    </Field>
+  )
+}

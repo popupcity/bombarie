@@ -1,0 +1,46 @@
+---
+import Alert from '@popupcity/ui/src/components/Alert.astro';
+import Button from '@popupcity/ui/src/components/Button.astro';
+import Input from '@popupcity/ui/src/components/Input.astro';
+import { bookmarklet } from '../../src/linkedin-lookup.ts';
+import Field from './Field.astro';
+import Form from './Form.astro';
+import Hint from './Hint.astro';
+import ValueButton from './ValueButton.astro';
+
+interface Props {
+  linkedin: string;
+  instagram: string;
+  error?: string;
+}
+const SPELLING = 'Type @ in a post to mention it. On LinkedIn the name must be spelled exactly like the page, capitals included.';
+const { linkedin, instagram, error = '' } = Astro.props;
+---
+
+<Form id="entity-form">
+  <input type="hidden" name="intent" value="save" />
+  {error && <Alert>{error}</Alert>}
+  <div class="flex flex-col gap-4">
+    <Field label="LinkedIn" for="linkedin" hint={SPELLING}>
+      <div class="flex items-center gap-3">
+        <div class="min-w-0 flex-1">
+          <Input id="linkedin" name="linkedin" label="LinkedIn" value={linkedin} placeholder="Paste a company page address, or a urn:li:organization: urn" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
+        </div>
+        <Button id="linkedin-lookup" type="button" variant="outline">Look up</Button>
+      </div>
+      <div id="linkedin-bookmarklet" hidden class="flex items-center gap-2">
+        <ValueButton href={bookmarklet()} external={false} draggable="true" onclick="return false">Copy from LinkedIn</ValueButton>
+        <Hint text="Drag this to your bookmarks bar, click it on the company page, then paste the result in the LinkedIn field. Your own browser can read the page when a server cannot." />
+      </div>
+    </Field>
+    <Field label="Instagram" for="instagram">
+      <Input id="instagram" name="instagram" label="Instagram" value={instagram} placeholder="@username" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
+    </Field>
+  </div>
+  <Button slot="actions" type="submit" data-pending="Saving…">Save</Button>
+  <slot name="actions" slot="actions" />
+</Form>
+
+<script>
+  import '../scripts/entity-lookup.ts';
+</script>

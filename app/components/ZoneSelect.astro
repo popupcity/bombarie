@@ -1,0 +1,17 @@
+---
+import Icon from '@popupcity/ui/src/components/Icon.astro';
+import Input from '@popupcity/ui/src/components/Input.astro';
+
+interface Props {
+  value: string;
+}
+const { value } = Astro.props;
+const zones = [...new Set([...Intl.supportedValuesOf('timeZone'), 'UTC', value])].sort();
+---
+
+<span class="relative block">
+  <Input as="select" id="timezone" name="timezone" label="Time zone" class="cursor-pointer appearance-none pr-12">
+    {zones.map((zone) => <option value={zone} selected={zone === value}>{zone.replaceAll('_', ' ')}</option>)}
+  </Input>
+  <Icon name="caret-down" class="pointer-events-none absolute top-1/2 right-4 -translate-y-1/2" />
+</span>

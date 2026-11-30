@@ -1,0 +1,19 @@
+---
+import Icon from '@popupcity/ui/src/components/Icon.astro';
+import type { IconName } from '@popupcity/ui/src/components/icons.ts';
+import { NAV_ITEM, RAIL_COOKIE } from '../lib/ui.ts';
+
+interface Props {
+  href: string;
+  icon: IconName;
+  label: string;
+  current?: boolean;
+}
+const { href, icon, label, current = false } = Astro.props;
+const railed = Astro.cookies.get(RAIL_COOKIE)?.value === '1';
+---
+
+<a href={href} data-rail-name={label} title={railed ? label : undefined} aria-current={current ? 'page' : undefined} class:list={[NAV_ITEM, 'aria-[current=page]:bg-surface md:in-data-rail:justify-center md:in-data-rail:gap-0 md:in-data-rail:px-0']}>
+  <Icon name={icon} class="text-ink-soft text-base" />
+  <span class="md:in-data-rail:sr-only">{label}</span>
+</a>

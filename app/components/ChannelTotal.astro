@@ -1,0 +1,57 @@
+---
+import Text from '@popupcity/ui/src/components/Text.astro';
+import { PLATFORM_LABEL } from '../../src/types.ts';
+import type { Platform } from '../../src/types.ts';
+import ChannelMark from './ChannelMark.astro';
+import Change from './Change.astro';
+
+interface Props {
+  channel: { label: string; platform: Platform; avatar?: string | undefined };
+  value: number | null;
+  change: number | null;
+  share: number | null;
+  stories: number | null;
+  fill: string;
+  widest: number;
+}
+const { channel, value, change, share, stories, fill, widest } = Astro.props;
+const number = (count: number): string => count.toLocaleString('en-GB');
+const parts = stories && value !== null ? [{ label: 'Posts', count: Math.max(value - stories, 0) }, { label: 'Stories', count: stories }] : null;
+const Wrap = parts ? 'details' : 'div';
+const Head = parts ? 'summary' : 'div';
+const width = (count: number): string => `${(count / widest) * 100}%`;
+---
+
+<Wrap data-fold={parts ? `channel:${channel.platform}:${channel.label}` : undefined}>
+  <Head data-unfold={parts ? '' : undefined} class:list={['grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 p-4 md:p-6', parts && 'transition cursor-pointer list-none hover:bg-(--tone-hover) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink [&::-webkit-details-marker]:hidden']}>
+    <ChannelMark channel={channel} size="lg" on="surface" />
+    <span class="flex min-w-0 flex-col gap-2">
+      <span class="flex items-baseline justify-between gap-4">
+        <Text as="span" variant="small" class="min-w-0 truncate">{channel.label}<span class="sr-only"> on {PLATFORM_LABEL[channel.platform]}</span></Text>
+        <span class="flex shrink-0 items-baseline gap-2 tabular-nums">
+          <span>{value === null ? '–' : number(value)}</span>
+          {change !== null && <Change value={change} class="text-xs" />}
+          {share !== null && <span class="text-xs text-ink-soft">{Math.round(share)}%</span>}
+        </span>
+      </span>
+      <svg aria-hidden="true" class="block h-3 w-full">
+        {value !== null && value > 0 && <rect width={width(value)} height="100%" rx="4" class={fill} />}
+      </svg>
+    </span>
+  </Head>
+  {parts && (
+    <div class="flex flex-col gap-4 pr-4 pb-4 pl-16 md:pr-6 md:pb-6 md:pl-18">
+      {parts.map((part) => (
+        <span class="flex flex-col gap-1">
+          <span class="flex items-baseline justify-between gap-4">
+            <Text as="span" variant="small" class="text-ink-soft">{part.label}</Text>
+            <Text as="span" variant="small" class="tabular-nums">{number(part.count)}</Text>
+          </span>
+          <svg aria-hidden="true" class="block h-1 w-full">
+            {part.count > 0 && <rect width={width(part.count)} height="100%" rx="2" class={fill} />}
+          </svg>
+        </span>
+      ))}
+    </div>
+  )}
+</Wrap>

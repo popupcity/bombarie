@@ -1,0 +1,29 @@
+---
+import Card from '@popupcity/ui/src/components/Card.astro';
+import Text from '@popupcity/ui/src/components/Text.astro';
+import type { Point } from '../../src/insights.ts';
+import Change from './Change.astro';
+import Spark from './Spark.astro';
+
+interface Props {
+  label: string;
+  value: string;
+  change?: number | undefined;
+  note?: string | undefined;
+  trend: Point[];
+  fromZero?: boolean;
+}
+const { label, value, change, note, trend, fromZero = true } = Astro.props;
+---
+
+<Card class="flex flex-col gap-2">
+  <Text variant="small" class="text-ink-soft">{label}</Text>
+  <p class="flex flex-wrap items-baseline gap-2 tabular-nums">
+    <span class="text-title">{value}</span>
+    {change !== undefined && <Change value={change} class="text-sm" />}
+  </p>
+  {note && <Text variant="small" class="text-ink-soft">{note}</Text>}
+  <div class="flex min-h-12 flex-1 flex-col justify-end">
+    <Spark points={trend} fromZero={fromZero} />
+  </div>
+</Card>

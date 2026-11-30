@@ -1,0 +1,14 @@
+---
+interface Props {
+  href?: string;
+  external?: boolean;
+  icon?: boolean;
+  [key: string]: unknown;
+}
+const { href, external = true, icon = false, ...rest } = Astro.props;
+const Tag = href ? 'a' : 'button';
+---
+
+<Tag data-control href={href} type={href ? undefined : 'button'} target={href && external ? '_blank' : undefined} rel={href && external ? 'noopener' : undefined} class:list={[icon ? 'w-(--control-md) justify-center' : 'px-4', 'transition inline-flex h-(--control-md) shrink-0 cursor-pointer items-center gap-2 rounded-(--radius-control) bg-page text-sm ring-1 ring-line ring-inset hover:bg-(--tone-hover) focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink']} {...rest}>
+  <slot />
+</Tag>
