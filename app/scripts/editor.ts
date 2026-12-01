@@ -1,3 +1,4 @@
+import { paintSave } from './saved.ts';
 import { icons } from '@popupcity/ui/src/components/icons.ts';
 import { readFields, statusOfRaw, withBody, withDate, withImages, withManual, withStatus, withTitle } from '../../src/frontmatter.ts';
 import type { Fields } from '../../src/frontmatter.ts';
@@ -527,7 +528,7 @@ function init(root: HTMLElement) {
     }
     const postedOption = statusOption('posted');
     if (postedOption && fields.ok) postedOption.hidden = !byHand(fields);
-    save.hidden = !dirty();
+    paintSave(save, !dirty());
     save.disabled = !dirty() || blocked;
     const hint = $('hint');
     hint.textContent = reason ?? '';

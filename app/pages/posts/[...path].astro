@@ -419,7 +419,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
               </ActionRow>
               <Fragment slot="actions">
                 <Button id="plan" type="button" aria-describedby="hint" data-recorded={recorded !== null ? '1' : undefined} hidden={planned || recorded !== null}>{instant ? 'Post now' : 'Plan'}</Button>
-                <Button id="save" type="button" variant="outline" aria-describedby="hint" disabled hidden class="group-data-[planned]:bg-(--tone) group-data-[planned]:text-(--tone-on) group-data-[planned]:not-disabled:hover:bg-(--tone) group-data-[planned]:not-disabled:hover:opacity-(--hover-opacity)">Save</Button>
+                <Button id="save" type="button" variant="outline" aria-describedby="hint" disabled class="group-data-[planned]:not-disabled:bg-(--tone) group-data-[planned]:not-disabled:text-(--tone-on) group-data-[planned]:not-disabled:hover:bg-(--tone) group-data-[planned]:not-disabled:hover:opacity-(--hover-opacity)">Saved</Button>
               </Fragment>
             </ActionPanel>
         <Section id="preview" title="Preview" hidden={variant.preview.length === 0 && images.length === 0}>

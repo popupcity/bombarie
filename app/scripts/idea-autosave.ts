@@ -1,6 +1,14 @@
+import { paintSave } from './saved.ts';
 import { toast } from './toast.ts';
 
 const form = document.getElementById('idea-form') as HTMLFormElement | null;
+const button = document.getElementById('idea-save') as HTMLButtonElement | null;
+
+const show = (clean: boolean) => {
+  if (!button) return;
+  paintSave(button, clean);
+  button.disabled = clean;
+};
 
 if (form) {
   let timer: number | undefined;
@@ -14,15 +22,18 @@ if (form) {
     }
     sending = true;
     const body = new FormData(form);
+    let ok = false;
     body.set('intent', 'save');
     body.set('quiet', '1');
     try {
       const response = await fetch(location.pathname, { method: 'POST', body, redirect: 'manual' });
-      if (response.status !== 204) toast(response.status === 422 ? `Not saved: ${await response.text()}` : 'Not saved. Reload the page and try again.', 'bad');
+      ok = response.status === 204;
+      if (!ok) toast(response.status === 422 ? `Not saved: ${await response.text()}` : 'Not saved. Reload the page and try again.', 'bad');
     } catch {
       toast('Not saved: no connection to the server.', 'bad');
     } finally {
       sending = false;
+      show(ok && !again && timer === undefined);
       if (again) {
         again = false;
         void send();
@@ -33,7 +44,14 @@ if (form) {
   form.addEventListener('input', (event) => {
     if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) || event.target.type === 'file') return;
     clearTimeout(timer);
-    timer = window.setTimeout(() => void send(), 1000);
+    show(false);
+    timer = window.setTimeout(() => {
+      timer = undefined;
+      void send();
+    }, 1000);
   });
-  form.addEventListener('submit', () => clearTimeout(timer));
+    form.addEventListener('submit', () => {
+    clearTimeout(timer);
+    timer = undefined;
+  });
 }
