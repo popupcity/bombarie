@@ -58,6 +58,14 @@ test('a copied variant keeps text, date and images but is always a draft', async
   assert.match(readFileSync(join(root, 'posts', folder, 'jeroen-linkedin.md'), 'utf8'), /status: planned/);
 });
 
+test('a variant for a platform without replies leaves the replies behind, with their waits', async () => {
+  const { root, store } = repo();
+  const { folder } = await createPost(root, store, { title: 'Expo', channels: ['jeroen-linkedin'] }, NOW);
+  writeFileSync(join(root, 'posts', folder, 'jeroen-linkedin.md'), '---\ndate: 2026-11-20T10:00\n---\nHallo\n\n![](a.jpg)\n\n--- +15m\n\nLees meer: https://example.com\n');
+  await addVariant(root, store, folder, 'jeroen-linkedin', 'popupcity-instagram');
+  assert.equal(readFileSync(join(root, 'posts', folder, 'popupcity-instagram.md'), 'utf8'), '---\ndate: 2026-11-20T10:00\n---\nHallo\n\n![](a.jpg)\n');
+});
+
 test('a channel gets one variant per post, and the source must exist', async () => {
   const { root, store } = repo();
   const { folder } = await createPost(root, store, { title: 'Expo', channels: ['jeroen-linkedin'] }, NOW);

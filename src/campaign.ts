@@ -287,8 +287,10 @@ export async function addVariant(root: string, store: ContentStore, folder: stri
     const kept = fields.images.filter((image) => takesMedia(platform, image));
     const images = resolved.type === 'story' ? kept.slice(0, 1) : kept;
     if (images.length !== fields.images.length) text = withImages(text, images);
-    const thread = splitThread(fields.body);
-    if (thread.some((part) => (part.by && platform !== 'linkedin') || (part.images && platform !== 'threads')))
+    const current = readFields(text);
+    const thread = splitThread(current.ok ? current.body : fields.body);
+    if (platform !== 'linkedin' && platform !== 'threads' && thread.length > 1) text = withBody(text, joinThread(thread.slice(0, 1)));
+    else if (thread.some((part) => (part.by && platform !== 'linkedin') || (part.images && platform !== 'threads')))
       text = withBody(text, joinThread(thread.map((part) => ({ text: part.text, ...(part.after && { after: part.after }), ...(platform === 'linkedin' && part.by && { by: part.by }), ...(platform === 'threads' && part.images && { images: part.images }) }))));
   }
   if (by && readFields(text).ok) text = setFrontmatter(text, { by });

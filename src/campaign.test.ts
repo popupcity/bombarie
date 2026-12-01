@@ -176,7 +176,7 @@ test('a post cannot be planned when a comment is by an account that cannot post'
   );
 });
 
-test('a variant for another platform leaves the comment authors behind', async () => {
+test('a variant for a platform without replies leaves the replies and their authors behind', async () => {
   const root = repo();
   await save(root, 'jeroen-linkedin', '---\ndate: 2026-11-20T10:30\n---\nPost.\n\n--- nourn-linkedin\n\nMooi.\n');
   const { rmSync } = await import('node:fs');
@@ -184,8 +184,7 @@ test('a variant for another platform leaves the comment authors behind', async (
   const { addVariant } = await import('./campaign.ts');
   const made = await addVariant(root, fileContentStore(root), FILE, 'jeroen-linkedin', 'insta');
   const raw = readFileSync(join(root, 'posts', FILE, `${made}.md`), 'utf8');
-  assert.match(raw, /\n---\n\nMooi\./);
-  assert.doesNotMatch(raw, /nourn-linkedin/);
+  assert.doesNotMatch(raw, /Mooi|nourn-linkedin|\n---\n\n/);
 });
 
 test('a status change remembers who made it, other saves keep the name, and a new variant starts without it', async () => {
