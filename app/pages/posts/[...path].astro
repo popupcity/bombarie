@@ -41,7 +41,7 @@ import { telegramOf } from '../../lib/telegram.ts';
 import { content, deleteFromPlatform, loadConnections, markPosted, setStoryLink, outcomeWording, postRepliesNow, root, setFlash, startPostNow, states, takeFlash, unmarkPosted } from '../../lib/data.ts';
 import { forgetOutcome, lastOutcome } from '../../../src/progress.ts';
 import { isAutomatic } from '../../../src/connect.ts';
-import { jsonForScript, plannedText, MENU, MENU_ITEM, CARET, SEGMENT, SEGMENTS, byWhom, PANEL, BOX, BOX_MEDIA, BOX_TEXT, FIELD } from '../../lib/ui.ts';
+import { jsonForScript, plannedText, MENU, MENU_ITEM, CARET, SEGMENT, SEGMENTS, byWhom, PANEL, BOX, BOX_MEDIA, BOX_STRIP, BOX_TEXT, FIELD } from '../../lib/ui.ts';
 import { variantOptions } from '../../lib/variants.ts';
 import ActionPanel from '../../components/ActionPanel.astro';
 import ActionRow from '../../components/ActionRow.astro';
@@ -258,10 +258,10 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                 <div class="relative has-[>textarea[hidden]]:hidden">
                   <textarea id="body" rows="1" hidden={variant.type === 'story' && !(fields.ok && fields.manual)} placeholder="Write your post. Type @ to mention." class:list={[BOX_TEXT, 'min-h-32 text-lg', copyText && 'pr-8']}>{shown}</textarea>
                 </div>
-                <div id="images" data-box-media class={BOX_MEDIA}>
+                <div id="images" data-box-media class={BOX_STRIP}>
                   <ul id="image-list" class="contents"></ul>
                   <template id="image-tile"><ImageTile arrows /></template>
-                  <Dropzone inputId="image-input" accept={accept} title={pdfOk || videoOk ? 'Add media' : 'Add images'} />
+                  <Dropzone inputId="image-input" accept={accept} title={pdfOk || videoOk ? 'Add media' : 'Add images'} class="size-32 sm:size-40" />
                 </div>
                 <Button id="copy-text" type="button" variant="quiet" size="sm" icon aria-label="Copy text" title="Copy text" hidden={!copyText} class="absolute top-3 right-3"><Icon name="copy" /></Button>
               </div>

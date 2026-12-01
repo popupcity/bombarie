@@ -135,9 +135,10 @@ function init(root: HTMLElement) {
     $('preview-notes').replaceChildren(...result.notes.map((note) => h('li', {}, sentence(note))));
   }
 
-  const pdfPage = (name: string, extra = '', zoom = false) => {
-    const fallback = () => h('div', { class: `grid ${zoom ? 'aspect-square' : 'aspect-[4/5]'} w-full place-items-center bg-track p-2 text-center text-xs break-all text-ink-soft ${extra}` }, name);
-    const cover = h('img', { src: `/img/${encodeURIComponent(folder)}/${encodeURIComponent(`${name}.cover.jpg`)}?w=640`, alt: '', class: `block w-full ${zoom ? 'aspect-square object-cover' : 'h-auto object-contain'} ${extra}` });
+  const FIT = 'block h-32 w-auto min-w-24 sm:h-40 max-w-72 object-cover';
+  const pdfPage = (name: string, extra = '', zoom = false, fit = false) => {
+    const fallback = () => h('div', { class: `grid ${fit ? 'size-32 sm:size-40' : zoom ? 'aspect-square w-full' : 'aspect-[4/5] w-full'} place-items-center bg-track p-2 text-center text-xs break-all text-ink-soft ${extra}` }, name);
+    const cover = h('img', { src: `/img/${encodeURIComponent(folder)}/${encodeURIComponent(`${name}.cover.jpg`)}?w=640`, alt: '', class: `${fit ? FIT : `block w-full ${zoom ? 'aspect-square object-cover' : 'h-auto object-contain'}`} ${extra}` });
     cover.addEventListener('error', () => cover.replaceWith(fallback()), { once: true });
     const url = `/img/${encodeURIComponent(folder)}/${encodeURIComponent(name)}`;
     return h('div', { class: 'relative', ...(zoom && { 'data-full': url, 'data-full-kind': mediaKind(name), 'data-full-set': 'editor' }) }, cover, h('span', { class: 'absolute bottom-2 left-2 rounded-sm bg-veil px-2 py-1 text-xs text-white' }, coverLabel(name)));
@@ -276,7 +277,7 @@ function init(root: HTMLElement) {
         continue;
       }
       if (!trigger) {
-        trigger = h('button', { type: 'button', 'data-unused-trigger': true, popovertarget: 'unused-menu', title: 'Files of this post that are not used', class: `${ADD_TILE} focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink` }) as HTMLButtonElement;
+        trigger = h('button', { type: 'button', 'data-unused-trigger': true, popovertarget: 'unused-menu', title: 'Files of this post that are not used', class: `${ADD_TILE} ${media.id === 'images' ? 'size-32 sm:size-40' : ''} focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink` }) as HTMLButtonElement;
         trigger.addEventListener('click', () => openUnused(reply));
         media.append(trigger);
       }
@@ -319,14 +320,15 @@ function init(root: HTMLElement) {
   }
 
   const fileUrl = (name: string) => `/img/${encodeURIComponent(folder)}/${encodeURIComponent(name)}`;
-  const thumbOf = (name: string) =>
+  const thumbOf = (name: string, fit = false) =>
     needsCover(name)
-      ? pdfPage(name, 'cursor-zoom-in rounded-lg ring-1 ring-line', true)
-      : h('img', { 'data-photo': true, ...sizes[name], src: `${fileUrl(name)}?w=512`, alt: '', 'data-full': fileUrl(name), 'data-full-set': 'editor', class: 'block aspect-square w-full cursor-zoom-in rounded-lg object-cover ring-1 ring-line transition-opacity' });
+      ? pdfPage(name, 'cursor-zoom-in rounded-lg ring-1 ring-line', true, fit)
+      : h('img', { 'data-photo': true, ...sizes[name], src: `${fileUrl(name)}?w=512`, alt: '', 'data-full': fileUrl(name), 'data-full-set': 'editor', class: `${fit ? FIT : 'block aspect-square w-full object-cover'} cursor-zoom-in rounded-lg ring-1 ring-line transition-opacity` });
 
-  function tileOf(name: string, index: number, count: number, moveTo: (from: number, to: number) => void, removeAt: (index: number) => void): HTMLElement {
+  function tileOf(name: string, index: number, count: number, moveTo: (from: number, to: number) => void, removeAt: (index: number) => void, fit = false): HTMLElement {
     const tile = $<HTMLTemplateElement>('image-tile').content.firstElementChild!.cloneNode(true) as HTMLElement;
-    tile.querySelector('[data-tile-thumb]')!.replaceWith(thumbOf(name));
+    if (fit) tile.classList.add('w-fit', 'max-w-full', 'overflow-hidden', '[&>:last-child]:w-0', '[&>:last-child]:min-w-full');
+    tile.querySelector('[data-tile-thumb]')!.replaceWith(thumbOf(name, fit));
     tile.querySelector('[data-tile-name]')!.replaceWith(caption(name));
     const previous = tile.querySelector<HTMLButtonElement>('[data-tile-prev]');
     const following = tile.querySelector<HTMLButtonElement>('[data-tile-next]');
@@ -366,7 +368,7 @@ function init(root: HTMLElement) {
         const tile = tileOf(name, index, names.length, move, (at) => {
           const current = readFields(raw);
           if (current.ok) setImages(current.images.filter((_, position) => position !== at));
-        });
+        }, true);
         const handle = tile.querySelector<HTMLElement>('[data-full]')!;
         handle.draggable = true;
         handle.addEventListener('dragstart', (event) => {
@@ -389,7 +391,7 @@ function init(root: HTMLElement) {
           ? h('li', {}, pdfPage(name))
           : type === 'story'
           ? h('li', { class: 'relative' }, h('img', { src: picture(name), alt: '', 'aria-hidden': 'true', class: 'absolute inset-0 size-full scale-125 object-cover blur-2xl brightness-75' }), h('img', { 'data-photo': true, src: picture(name), alt: '', class: 'transition-opacity relative block size-full object-contain' }))
-          : h('li', {}, h('img', { 'data-photo': true, src: picture(name), alt: '', class: platform === 'instagram' ? 'block h-auto max-h-[125cqw] min-h-[52cqw] w-full object-cover' : 'block size-full object-cover' }))
+          : h('li', {}, h('img', { 'data-photo': true, src: picture(name), alt: '', class: platform === 'instagram' ? 'block h-auto max-h-[125cqw] min-h-[52cqw] w-full object-cover' : 'block h-auto w-full object-cover' }))
       )
     );
     $('preview-images').hidden = names.length === 0;
