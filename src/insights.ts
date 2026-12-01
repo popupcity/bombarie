@@ -197,7 +197,7 @@ export function momentsOf(sources: { channel: string; posts: Row[] }[], from: st
     .sort((a, b) => a.at.localeCompare(b.at) || a.url.localeCompare(b.url));
 }
 
-const KINDS: Record<string, string> = { TEXT_POST: 'Text', LINK: 'Link', NEWSLETTER: 'Newsletter', IMAGE: 'Image', VIDEO: 'Video', REEL: 'Reel', CAROUSEL_ALBUM: 'Carousel', AUDIO: 'Audio', STORY: 'Story' };
+const KINDS: Record<string, string> = { TEXT_POST: 'Text', LINK: 'Link', NEWSLETTER: 'Newsletter', IMAGE: 'Image', VIDEO: 'Video', REEL: 'Reel', CAROUSEL_ALBUM: 'Carousel', AUDIO: 'Audio', STORY: 'Story', ARTICLE: 'Article' };
 const kindOf = (type: string): string => KINDS[type] ?? 'Post';
 
 const DAY_MS = 86_400_000;

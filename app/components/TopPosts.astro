@@ -1,0 +1,33 @@
+---
+import Button from '@popupcity/ui/src/components/Button.astro';
+import Card from '@popupcity/ui/src/components/Card.astro';
+import Heading from '@popupcity/ui/src/components/Heading.astro';
+import Text from '@popupcity/ui/src/components/Text.astro';
+import type { ComponentProps } from 'astro/types';
+import ChoiceMenu from './ChoiceMenu.astro';
+import PostRow from './PostRow.astro';
+
+interface Props {
+  choice: { label: string; options: ComponentProps<typeof ChoiceMenu>['options'] };
+  rows: ComponentProps<typeof PostRow>[];
+  more?: { href: string; count: number } | undefined;
+}
+const { choice, rows, more } = Astro.props;
+---
+
+<div class="flex min-h-10 flex-wrap items-center justify-between gap-4">
+  <Heading variant="block" as="h2">Top posts</Heading>
+  <ChoiceMenu id="sort-menu" said="Sort by " label={choice.label} tone="ink" options={choice.options} />
+</div>
+{rows.length === 0 ? (
+  <Text variant="body" class="text-ink-faint">No posts in this period.</Text>
+) : (
+  <Card as="ul" variant="bare" class="divide-y divide-line overflow-hidden">
+    {rows.map((row) => (
+      <li>
+        <PostRow {...row} />
+      </li>
+    ))}
+  </Card>
+)}
+{more && <div><Button href={more.href} data-more-posts variant="outline">Show {more.count} more</Button></div>}

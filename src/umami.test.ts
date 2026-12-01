@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { loadChannels } from './channels.ts';
 import { referrersOf } from './insights.ts';
 import { readTokens } from './secrets.ts';
-import { pageResults } from './signs.ts';
+import { articlesOf, pageResults } from './signs.ts';
 import { readStats } from './stats.ts';
 import { collectUmami, pickSite, saveUmami } from './umami.ts';
 
@@ -89,4 +89,10 @@ test('names the social sources and adds up their addresses', () => {
     { date: '2026-11-01', source: 'google.com', visitors: '50' }
   ];
   assert.deepEqual(referrersOf(rows, '2026-11-20').map((found) => [found.label, found.visitors]), [['Instagram', 5], ['google.com', 4], ['LinkedIn', 1], ['Substack', 1]]);
+});
+
+test('takes the feed articles of the last year as posts, with the pageviews of their path', () => {
+  const item = (at: string, path: string) => ({ guid: path, title: path, url: `https://city.net/${path}`, at, text: '' });
+  const rows = articlesOf([item('2026-11-20T09:00:00Z', 'new'), item('2026-11-21T09:00:00Z', 'unread'), item('2024-01-01T09:00:00Z', 'old')], [{ path: '/new/', pageviews: '81' }, { path: '/old', pageviews: '900' }], new Date('2026-11-30T12:00:00Z'));
+  assert.deepEqual(rows.map((row) => [row.text, row.views, row.type]), [['new', '81', 'ARTICLE'], ['unread', '', 'ARTICLE']]);
 });

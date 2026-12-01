@@ -1,6 +1,7 @@
 import type { Channels } from './channels.ts';
 import type { Row } from './csv.ts';
 import { readFeed } from './feed.ts';
+import type { FeedItem } from './feed.ts';
 import { passedIn } from './insights.ts';
 import { readStats } from './stats.ts';
 import type { Platform } from './types.ts';
@@ -51,6 +52,14 @@ export function pageResults(urls: string[], pages: Row[]): Map<string, Results> 
       return found > 0 ? [[url, { views: found }] as const] : [];
     })
   );
+}
+
+const RECENT_MS = 365 * 86_400_000;
+
+export function articlesOf(items: FeedItem[], pages: Row[], now: Date): Row[] {
+  const recent = items.filter((item) => item.url && now.getTime() - Date.parse(item.at) <= RECENT_MS);
+  const results = pageResults(recent.map((item) => item.url), pages);
+  return recent.map((item) => ({ date: item.at, url: item.url, type: 'ARTICLE', text: item.title, views: String(results.get(item.url)?.views ?? '') }));
 }
 
 export const readResults = (root: string, channels: Channels): Map<string, Results> =>
