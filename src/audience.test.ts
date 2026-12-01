@@ -35,7 +35,7 @@ test('a measurement replaces the same day and kind only, so the days before stay
   assert.deepEqual(readStats(root, 'c', 'audience').map((found) => `${found.date} ${found.kind} ${found.place} ${found.count}`), ['2026-11-20 country NL 1', '2026-11-27 city Utrecht 1', '2026-11-27 country BE 3']);
 });
 
-test('Instagram and Threads places are asked once a week', async () => {
+test('Instagram and Threads places are asked once a day', async () => {
   for (const collect of [collectAudience, collectThreadsAudience]) {
     const root = fresh();
     const asked: string[] = [];
@@ -46,9 +46,9 @@ test('Instagram and Threads places are asked once a week', async () => {
     }) as unknown as typeof fetch;
     const credentials = { accessToken: 't', accountId: '99' };
     await collect(root, 'x', credentials, fake, new Date('2026-11-20T12:00:00Z'));
-    await collect(root, 'x', credentials, fake, new Date('2026-11-26T12:00:00Z'));
+    await collect(root, 'x', credentials, fake, new Date('2026-11-20T18:00:00Z'));
     assert.equal(asked.length, 2);
-    await collect(root, 'x', credentials, fake, new Date('2026-11-27T12:00:00Z'));
+    await collect(root, 'x', credentials, fake, new Date('2026-11-21T12:00:00Z'));
     assert.deepEqual([asked.length, readStats(root, 'x', 'audience').length], [4, 4]);
   }
 });

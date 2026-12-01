@@ -322,7 +322,7 @@ export async function saveAudience(root: string, channel: string, rows: Placed[]
   await writeStats(statsFile(root, channel, 'audience'), AUDIENCE_COLUMNS, [...kept, ...added].sort((a, b) => a.date!.localeCompare(b.date!) || a.kind!.localeCompare(b.kind!) || Number(b.count) - Number(a.count) || a.place!.localeCompare(b.place!)));
 }
 
-const measuredLately = (latest: string | undefined, now: Date): boolean => latest !== undefined && Date.parse(ymd(now)) - Date.parse(latest) < AUDIENCE_DAYS * DAY_MS;
+const measuredLately = (latest: string | undefined, now: Date, days = AUDIENCE_DAYS): boolean => latest !== undefined && Date.parse(ymd(now)) - Date.parse(latest) < days * DAY_MS;
 
 async function demographics(root: string, channel: string, now: Date, ask: (kind: PlaceKind) => Promise<Metric[]>): Promise<void> {
   const rows: Placed[] = [];
@@ -337,13 +337,13 @@ async function demographics(root: string, channel: string, now: Date, ask: (kind
 }
 
 export async function collectAudience(root: string, channel: string, credentials: Credentials, fetchImpl: typeof fetch, now: Date): Promise<void> {
-  if (measuredLately(readStats(root, channel, 'audience').at(-1)?.date, now)) return;
+  if (measuredLately(readStats(root, channel, 'audience').at(-1)?.date, now, 1)) return;
   const { user, metrics } = client(credentials, fetchImpl, GRAPH, 'Instagram audience statistics');
   await demographics(root, channel, now, (kind) => metrics(`${user}/insights`, { metric: 'follower_demographics', period: 'lifetime', metric_type: 'total_value', breakdown: kind }));
 }
 
 export async function collectThreadsAudience(root: string, channel: string, credentials: Credentials, fetchImpl: typeof fetch, now: Date): Promise<void> {
-  if (measuredLately(readStats(root, channel, 'audience').at(-1)?.date, now)) return;
+  if (measuredLately(readStats(root, channel, 'audience').at(-1)?.date, now, 1)) return;
   const { user, metrics } = client(credentials, fetchImpl, THREADS_GRAPH, 'Threads audience statistics');
   await demographics(root, channel, now, (kind) => metrics(`${user}/threads_insights`, { metric: 'follower_demographics', breakdown: kind }));
 }
