@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { relative, resolve, sep } from 'node:path';
 import sharp from 'sharp';
 import { existsSync } from 'node:fs';
@@ -19,7 +19,7 @@ const TYPES: Record<string, string> = {
   mp4: 'video/mp4'
 };
 
-const CACHE = 'private, max-age=300';
+const CACHE = 'private, no-cache';
 
 export const GET: APIRoute = async ({ params, url, request }) => {
   const path = params.path ?? '';
@@ -29,7 +29,11 @@ export const GET: APIRoute = async ({ params, url, request }) => {
   if (!allowed || !type) return new Response('not found', { status: 404 });
 
   let bytes: Buffer;
+  let etag: string;
   try {
+    const info = await stat(file);
+    etag = `"${info.ino}-${info.size}-${Math.round(info.mtimeMs)}-${url.search.slice(1)}"`;
+    if (request.headers.get('if-none-match') === etag) return new Response(null, { status: 304, headers: { ETag: etag, 'Cache-Control': CACHE } });
     bytes = await readFile(file);
   } catch {
     return new Response('not found', { status: 404 });
@@ -39,14 +43,14 @@ export const GET: APIRoute = async ({ params, url, request }) => {
   const width = plain ? 0 : Number(url.searchParams.get('w'));
   if (width >= 16 && width <= 1600) {
     const scaled = await sharp(bytes).rotate().resize({ width, withoutEnlargement: true }).jpeg({ quality: 80 }).toBuffer();
-    return serveBytes(request, scaled, 'image/jpeg', CACHE);
+    return serveBytes(request, scaled, 'image/jpeg', CACHE, etag);
   }
   const size = plain ? 0 : Number(url.searchParams.get('size'));
   if (size >= 16 && size <= 1200) {
     const thumb = await sharp(bytes).rotate().resize(size, size, { fit: 'cover' }).jpeg({ quality: 72 }).toBuffer();
-    return serveBytes(request, thumb, 'image/jpeg', CACHE);
+    return serveBytes(request, thumb, 'image/jpeg', CACHE, etag);
   }
-  return serveBytes(request, bytes, type, CACHE);
+  return serveBytes(request, bytes, type, CACHE, etag);
 };
 
 export const PUT: APIRoute = async ({ params, request }) => {
