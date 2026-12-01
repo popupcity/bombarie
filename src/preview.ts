@@ -20,7 +20,16 @@ export interface Preview {
 
 const LINK = /((?:https?:\/\/|www\.)[^\s]*[^\s.,;:!?)\]}'"])/g;
 
-const LIMITS: Partial<Record<Platform, number>> = { linkedin: MAX_CHARS, instagram: 2200, threads: 500 };
+const LIMITS: Partial<Record<Platform, number>> = { linkedin: MAX_CHARS, instagram: 2200, threads: 500, x: 280 };
+
+const X_NARROW = /^[\u0000-\u10ff\u2000-\u200d\u2010-\u201f\u2032-\u2037]*$/;
+const GRAPHEMES = new Intl.Segmenter('en', { granularity: 'grapheme' });
+
+const xLength = (text: string): number =>
+  [...GRAPHEMES.segment(text.replace(LINK, 'x'.repeat(23)))].reduce((sum, { segment }) => {
+    if (/\p{Extended_Pictographic}|\p{Regional_Indicator}|\u20e3/u.test(segment) && !X_NARROW.test(segment)) return sum + 2;
+    return sum + [...segment].reduce((width, character) => width + (X_NARROW.test(character) ? 1 : 2), 0);
+  }, 0);
 
 type Chunk = { kind: 'text' | 'handle' | 'plain' | 'unknown'; text: string };
 
@@ -68,7 +77,7 @@ function previewPart(body: string, platform: Platform, entities: Entities): Prev
       mentions[entity.name] = entity.linkedin;
       chunks.push({ kind: 'text', text: entity.name });
     } else {
-      if (platform !== 'facebook' && platform !== 'substack' && platform !== 'website') notes.push(`${entity.name} has no ${PLATFORM_LABEL[platform === 'threads' ? 'instagram' : platform]} ID and is posted as plain text`);
+      if (platform !== 'facebook' && platform !== 'x' && platform !== 'substack' && platform !== 'website') notes.push(`${entity.name} has no ${PLATFORM_LABEL[platform === 'threads' ? 'instagram' : platform]} ID and is posted as plain text`);
       chunks.push({ kind: 'plain', text: entity.name });
     }
   }
@@ -81,7 +90,8 @@ function previewPart(body: string, platform: Platform, entities: Entities): Prev
           .flatMap((part): Segment[] => (part.urn !== undefined ? [{ kind: 'mention', text: part.text }] : platform === 'linkedin' ? linked(part.text) : [{ kind: 'text', text: part.text }]))
       : [{ kind: chunk.kind, text: chunk.text }]
   );
-  const length = segments.reduce((sum, segment) => sum + segment.text.length, 0);
+  const written = segments.map((segment) => segment.text).join('');
+  const length = platform === 'x' ? xLength(written) : written.length;
   const limit = LIMITS[platform];
   if (limit !== undefined && length > limit) notes.push(`the text is ${length - limit} characters over the ${PLATFORM_LABEL[platform]} limit of ${limit}`);
   return { segments, length, ...(limit !== undefined && { limit }), notes };

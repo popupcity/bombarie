@@ -167,6 +167,7 @@ const SOURCES: { label: string; platform: Platform; match: RegExp }[] = [
   { label: 'Facebook', platform: 'facebook', match: /(^|\.)(facebook\.com|fb\.me|facebook\.katana)$/ },
   { label: 'Threads', platform: 'threads', match: /(^|\.)threads\.(com|net)$/ },
   { label: 'LinkedIn', platform: 'linkedin', match: /(^|\.)(linkedin\.com|lnkd\.in|linkedin\.android)$/ },
+  { label: 'X', platform: 'x', match: /^(t\.co|((www|mobile)\.)?(x|twitter)\.com|com\.twitter\.android)$/ },
   { label: 'Substack', platform: 'substack', match: /(^|\.)substack(\.com)?$/ }
 ];
 

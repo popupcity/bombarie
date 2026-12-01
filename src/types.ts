@@ -1,4 +1,4 @@
-export type Platform = 'linkedin' | 'instagram' | 'facebook' | 'threads' | 'substack' | 'website';
+export type Platform = 'linkedin' | 'instagram' | 'facebook' | 'threads' | 'x' | 'substack' | 'website';
 
 export const isDocument = (name: string): boolean => /\.pdf$/i.test(name);
 
@@ -14,7 +14,7 @@ export const coverLabel = (name: string): string => (mediaKind(name) === 'video'
 
 export const needsCover = (name: string): boolean => isDocument(name) || isVideo(name);
 
-export const takesMedia = (platform: Platform, name: string): boolean => (platform === 'linkedin' ? true : platform === 'instagram' || platform === 'threads' || platform === 'substack' ? !isDocument(name) : !needsCover(name));
+export const takesMedia = (platform: Platform, name: string): boolean => (platform === 'linkedin' ? true : platform === 'instagram' || platform === 'threads' || platform === 'x' || platform === 'substack' ? !isDocument(name) : !needsCover(name));
 
 export const FEED_ONLY: Platform[] = ['website'];
 
@@ -23,10 +23,11 @@ export const COMPOSE_URL: Partial<Record<Platform, string>> = {
   facebook: 'https://www.facebook.com/',
   instagram: 'https://www.instagram.com/',
   threads: 'https://www.threads.com/',
+  x: 'https://x.com/compose/post',
   substack: 'https://substack.com/publish'
 };
 
-export const PLATFORM_LABEL: Record<Platform, string> = { linkedin: 'LinkedIn', instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', substack: 'Substack', website: 'Website' };
+export const PLATFORM_LABEL: Record<Platform, string> = { linkedin: 'LinkedIn', instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', x: 'X', substack: 'Substack', website: 'Website' };
 
 export interface Channel {
   platform: Platform;

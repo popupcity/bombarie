@@ -24,6 +24,7 @@
   --color-facebook: #1877f2;
   --color-substack: #ff6719;
   --color-threads: #000000;
+  --color-x: #000000;
   --color-chart-instagram: color-mix(in oklab, var(--puc-red) 50%, var(--puc-purple));
   --color-chart-facebook: var(--puc-blue);
   --color-chart-linkedin: color-mix(in oklab, var(--puc-blue) 65%, var(--puc-charcoal));

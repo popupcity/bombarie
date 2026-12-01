@@ -9,7 +9,7 @@ Built by [Pop-Up City](https://popupcity.net), an urban innovation studio, for i
 ## What it does
 
 - A calendar and a list of everything planned, posted and late, with a live preview per platform.
-- Posts to LinkedIn, Instagram, Facebook and Threads through their APIs. Substack and your own website are shown from their RSS feeds; Substack posts are reminders, because Substack has no posting API.
+- Posts to LinkedIn, Instagram, Facebook and Threads through their APIs. Substack and your own website are shown from their RSS feeds; Substack and X posts are reminders: Substack has no posting API, and posting to X through its API is not built.
 - A Stats page with the numbers of your channels side by side: followers, views, reach, what was shared, your top posts and where your audience is. See [Statistics](#statistics).
 - One post, several channels: a post folder holds one markdown file per channel, so each channel can have its own text and pictures.
 - Replies on Threads and LinkedIn after the first `---` in a post. A LinkedIn reply can be posted by another connected account: `--- joop-linkedin`.
@@ -28,6 +28,7 @@ What follows is what has been used live, not what the code claims. Everything el
 | Threads | text, pictures, a video, a reply | delete (Threads does not allow it) |
 | Facebook page | nothing yet | text, pictures |
 | Substack | notes as reminders | nothing is posted automatically |
+| X | nothing yet | notes as reminders, nothing is posted automatically |
 | LinkedIn company page | not supported | |
 
 Each platform needs your own developer app (Meta, LinkedIn, Threads). The setup steps are in the app: open a channel, or add one, and choose Setup guide. LinkedIn replies use the `w_member_social` scope.

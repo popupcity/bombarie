@@ -34,6 +34,7 @@ const ACTIONS: Partial<Record<Platform, [IconName, string][]>> = {
   linkedin: [['thumbs-up', 'Like'], ['chat-circle', 'Comment'], ['repeat', 'Repost'], ['paper-plane-tilt', 'Send']],
   facebook: [['thumbs-up', 'Like'], ['chat-circle', 'Comment'], ['share-fat', 'Share']],
   threads: [['heart', 'Like'], ['chat-circle', 'Reply'], ['repeat', 'Repost'], ['paper-plane-tilt', 'Share']],
+  x: [['chat-circle', 'Reply'], ['repeat', 'Repost'], ['heart', 'Like']],
   substack: [['heart', 'Like'], ['chat-circle', 'Reply'], ['repeat', 'Restack']]
 };
 const actions = platform === 'substack' && type !== 'note' ? [] : (ACTIONS[platform] ?? []);
