@@ -4,6 +4,8 @@ A social media planner where every post is a markdown file. You write posts, pla
 
 Built by [Pop-Up City](https://popupcity.net), an urban innovation studio, for its own use, because the existing tools did not fit. It is shared as it is: no support, pull requests welcome.
 
+> **Early software: an update can break your installation.** Bombarie keeps no backward compatibility. A new version may expect your files in another form and does not convert them, and it may then not start. [Make a backup](#backup-and-restore) before every update.
+
 ## What it does
 
 - A calendar and a list of everything planned, posted and late, with a live preview per platform.
@@ -112,11 +114,47 @@ Files are standard markdown image lines under the text they belong to: the post 
 
 `status: planned` makes it due at `date`. Without it the post stays a draft. `manual: true` makes it a reminder only. The `.state.json` file next to a post is written by the app; deleting it makes the app forget that the post was posted.
 
+## Backup and restore
+
+Everything Bombarie knows is in the two folders next to `docker-compose.yml`: `data/` and `config/`. Back them up together, with the app stopped so nothing changes halfway:
+
+```
+docker compose stop
+sudo tar czf bombarie-$(date +%F-%H%M).tar.gz data config
+docker compose start
+```
+
+- The backup holds your platform tokens and, in `config/secret.key`, the key that opens them. Keep it as private as a password.
+- If you set `BOMBARIE_SECRET`, that key is not in the backup. Keep it somewhere else: without it the tokens cannot be read and you connect your channels again.
+- A git repository of `data/` is a good extra history of your content, but it does not cover `config/`.
+
+To restore, put both folders back from the same backup. This keeps the current ones aside under another name:
+
+```
+docker compose down
+sudo mv data data.old
+sudo mv config config.old
+sudo tar xzpf bombarie-2026-12-01-0900.tar.gz
+docker compose up -d
+```
+
+A backup knows only what had been posted when it was made. Posts that went out later are still planned in it. One that is more than an hour overdue is skipped, but one due within the last hour would be posted a second time. Check the calendar of the days since the backup.
+
 ## Update
+
+Make a [backup](#backup-and-restore) first, then:
 
 ```
 docker compose pull && docker compose up -d
 ```
+
+If the new version does not work, `docker compose logs bombarie` says why. To go back, set the image in `docker-compose.yml` to the version you had (every build is also tagged with its commit, as `ghcr.io/popupcity/bombarie:sha-<commit>`), and restore the backup. Note which one you run before updating:
+
+```
+docker inspect "$(docker compose images -q bombarie)" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}'
+```
+
+The first seven characters are the commit in the tag.
 
 ## Develop
 
