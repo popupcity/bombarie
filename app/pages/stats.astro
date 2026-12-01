@@ -28,7 +28,7 @@ import ChannelTotal from '../components/ChannelTotal.astro';
 import PageHeader from '../components/PageHeader.astro';
 import Shell from '../layouts/Shell.astro';
 import { root, states } from '../lib/data.ts';
-import { PANEL, SEGMENT, SEGMENTS, channelColours, postHref } from '../lib/ui.ts';
+import { FLOAT, SEGMENT, SEGMENTS, channelColours, postHref } from '../lib/ui.ts';
 import type { Tip } from '../lib/ui.ts';
 
 const PAGE = 5;
@@ -251,8 +251,8 @@ const ranking = {
                   </li>
                 </ul>
               </div>
-              <div class="grid items-start gap-8 xl:grid-cols-3">
-                <section aria-label="Audience" class="flex min-w-0 flex-col gap-8 xl:col-span-2">
+              <div class="grid items-start gap-8 md:gap-12 xl:grid-cols-3">
+                <section aria-label="Audience" class="flex min-w-0 flex-col gap-8 md:gap-12 xl:col-span-2">
                   <div class="flex flex-col gap-4">
                     <div class="flex min-h-10 flex-wrap items-center justify-between gap-4">
                       <Heading variant="block" as="h2">{metric === 'followers' ? 'Followers' : `${METRIC_NAMES[metric]} per ${unit}`}</Heading>
@@ -263,7 +263,7 @@ const ranking = {
                       </nav>
                     </div>
                     {[...posted].map(([day, posts]) => (
-                      <div id={`posts-${day}`} popover data-float="start" aria-label={`Posts on ${dayLabel(day)}`} class:list={[PANEL, 'w-80 max-w-[calc(100vw-16px)] divide-y divide-line p-0']}>
+                      <div id={`posts-${day}`} popover data-float="start" aria-label={`Posts on ${dayLabel(day)}`} class:list={[FLOAT, 'w-80 max-w-[calc(100vw-16px)] divide-y divide-line overflow-hidden']}>
                         {posts.map((post) => {
                           const own = made.get(post.url);
                           return <PostRow href={own?.href ?? post.url} here={Boolean(own)} channel={infoOf.get(post.channel)!} image={own?.image} text={post.text || own?.text || ''} type={post.type} when={dayLabel(post.day)} value={post.views === null ? undefined : number(post.views)} unit={post.views === 1 ? 'view' : 'views'} />;
@@ -330,10 +330,12 @@ const ranking = {
                   )}
                 </section>
 
-                <section aria-label="Top posts" class="flex min-w-0 flex-col gap-4">
-                  <TopPosts {...ranking} />
+                <section aria-label="Top posts" class="flex min-w-0 flex-col gap-8 md:gap-12">
+                  <div class="flex flex-col gap-4">
+                    <TopPosts {...ranking} />
+                  </div>
                   {tagging && (
-                    <div class="flex flex-col gap-4 pt-4">
+                    <div class="flex flex-col gap-4">
                       <div class="flex min-h-10 items-center justify-between gap-4">
                         <Heading variant="block" as="h2">Tagged by</Heading>
                         <span class="tabular-nums">{number(tags.length)}</span>
