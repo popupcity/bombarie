@@ -136,7 +136,10 @@ const actions = platform === 'substack' && type !== 'note' ? [] : (ACTIONS[platf
               <ChannelAvatar channel={who} class="size-8 text-xs" />
             </span>
             <div class="flex min-w-0 flex-1 flex-col gap-1">
-              <span data-comment-name class="truncate text-sm font-semibold">{label}</span>
+              <div class="flex min-w-0 items-center text-sm">
+                <span data-comment-name class="truncate font-semibold">{label}</span>
+                <span data-comment-when hidden class="flex shrink-0 items-center text-ink-soft"><Icon name="dot" weight="bold" /><span data-comment-time /></span>
+              </div>
               <p data-comment-text class="text-sm break-words whitespace-pre-wrap" />
             </div>
           </li>

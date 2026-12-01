@@ -1,4 +1,5 @@
 import { due } from './plan.ts';
+import { early } from './later.ts';
 import type { Channels } from './channels.ts';
 import { speakers } from './speaker.ts';
 import { checkpoint, claim, complete, fail, unstarted, isNotice } from './state.ts';
@@ -65,7 +66,7 @@ async function sendOne(post: Post, deps: RunDeps, hooks: RunHooks = {}): Promise
 
   let result;
   try {
-    result = await provider.send(post, channel, credentials, {
+    result = await provider.send(early(post), channel, credentials, {
       ...deps.context(post),
       speaker: speakers(deps.channels, deps.credentials),
       checkpoint: (remoteId) => checkpoint(deps.store, id, remoteId)

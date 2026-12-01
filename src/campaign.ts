@@ -289,7 +289,7 @@ export async function addVariant(root: string, store: ContentStore, folder: stri
     if (images.length !== fields.images.length) text = withImages(text, images);
     const thread = splitThread(fields.body);
     if (thread.some((part) => (part.by && platform !== 'linkedin') || (part.images && platform !== 'threads')))
-      text = withBody(text, joinThread(thread.map((part) => ({ text: part.text, ...(platform === 'linkedin' && part.by && { by: part.by }), ...(platform === 'threads' && part.images && { images: part.images }) }))));
+      text = withBody(text, joinThread(thread.map((part) => ({ text: part.text, ...(part.after && { after: part.after }), ...(platform === 'linkedin' && part.by && { by: part.by }), ...(platform === 'threads' && part.images && { images: part.images }) }))));
   }
   if (by && readFields(text).ok) text = setFrontmatter(text, { by });
   await store.create(`posts/${folder}/${name}.md`, text);

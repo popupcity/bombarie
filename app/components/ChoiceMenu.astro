@@ -22,16 +22,21 @@ interface Props {
   said?: string;
   disableActive?: boolean;
   by?: By | undefined;
+  bare?: boolean;
 }
-const { id, label, tone, options, submit = false, triggerId, labelId, said, disableActive = false, by } = Astro.props;
+const { id, label, tone, options, submit = false, triggerId, labelId, said, disableActive = false, by, bare = false } = Astro.props;
 ---
 
-<Button id={triggerId} type="button" variant="soft" tone={tone} popovertarget={id} class="pr-3 pl-4 has-[img]:pl-1">
-  {by && <ByPhoto by={by} />}
-  {said && <span class="sr-only">{said}</span>}
-  <span id={labelId} class="[img+&]:pl-1">{label}</span>
-  <Icon name="caret-down" class={CARET} />
-</Button>
+{
+  !bare && (
+    <Button id={triggerId} type="button" variant="soft" tone={tone} popovertarget={id} class="pr-3 pl-4 has-[img]:pl-1">
+      {by && <ByPhoto by={by} />}
+      {said && <span class="sr-only">{said}</span>}
+      <span id={labelId} class="[img+&]:pl-1">{label}</span>
+      <Icon name="caret-down" class={CARET} />
+    </Button>
+  )
+}
 <div id={id} popover data-float="end" class:list={[MENU, 'w-64']}>
   {
     options.map((option) => {

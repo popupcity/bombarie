@@ -24,8 +24,8 @@ const schemes = [
       {
         schemes.map((scheme) => (
           <button type="button" data-scheme-choice={scheme.value} aria-pressed={scheme.value === current ? 'true' : 'false'} class:list={[MENU_ITEM, 'group w-full']}>
-            <span class="flex-1 text-left">{scheme.label}</span>
             <Icon name="check" class="invisible group-aria-pressed:visible" />
+            <span class="flex-1 text-left">{scheme.label}</span>
           </button>
         ))
       }

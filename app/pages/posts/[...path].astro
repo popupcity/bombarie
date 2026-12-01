@@ -4,7 +4,7 @@ import Card from '@popupcity/ui/src/components/Card.astro';
 import Heading from '@popupcity/ui/src/components/Heading.astro';
 import Text from '@popupcity/ui/src/components/Text.astro';
 import { removeUnusedFile } from '../../../src/media.ts';
-import { allMedia } from '../../../src/parts.ts';
+import { DELAYS, afterLabel, allMedia } from '../../../src/parts.ts';
 import ChannelChip from '../../components/ChannelChip.astro';
 import { isNotice } from '../../../src/state.ts';
 import { COMPOSE_URL, PLATFORM_LABEL, isMedia, takesMedia } from '../../../src/types.ts';
@@ -211,6 +211,13 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
             <Button id="overwrite" type="button" variant="outline" tone="bad">Overwrite</Button>
           </span>
         </div>
+        {
+          recorded?.status === 'posted' && recorded.replies?.stopped && (
+            <div data-tone="warn" class="flex items-center justify-between gap-4 rounded-lg bg-(--tone-soft) px-4 py-3 text-sm text-(--tone-text)">
+              <span>Scheduled replies stopped: {recorded.replies.stopped}</span>
+            </div>
+          )
+        }
         <nav class="flex flex-wrap gap-3" aria-label="Variants">
           {
             campaign.variants.map((candidate) => (
@@ -272,6 +279,10 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                   <div class="flex flex-col gap-4">
                     <div id="replies" class="peer flex flex-col gap-8 empty:hidden"></div>
                     <ReplyTemplate />
+                    <template id="reply-delay">
+                      <Button type="button" variant="outline" size="sm" icon popovertarget="delay-menu" aria-label="Post later" title="Post later" data-reply-delay class="absolute top-3 right-13"><Icon name="clock" /></Button>
+                    </template>
+                    <ChoiceMenu bare id="delay-menu" label="" tone="ink" options={DELAYS.map((minutes) => ({ label: afterLabel(minutes), active: false, attrs: { 'data-after': minutes } }))} />
                     {variant.platform === 'threads' && (
                       <template id="reply-media">
                         <div data-box-media class={BOX_MEDIA}>
@@ -297,11 +308,11 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                         <div id="reply-menu" popover data-float="start" class:list={[MENU, 'w-64']}>
                           {pickable.map((author) => (
                             <button type="button" data-author={author.key} class={MENU_ITEM}>
-                              <ChannelMark channel={{ label: author.name, avatar: author.avatar, platform: 'linkedin' }} size="md" on="surface" />
-                              <span class="min-w-0 flex-1 truncate">{author.name}</span>
                               <span data-check class="invisible">
                                 <Icon name="check" />
                               </span>
+                              <ChannelMark channel={{ label: author.name, avatar: author.avatar, platform: 'linkedin' }} size="md" on="surface" />
+                              <span class="min-w-0 flex-1 truncate">{author.name}</span>
                             </button>
                           ))}
                         </div>

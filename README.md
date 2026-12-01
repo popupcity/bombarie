@@ -12,7 +12,7 @@ Built by [Pop-Up City](https://popupcity.net), an urban innovation studio, for i
 - Posts to LinkedIn, Instagram, Facebook and Threads through their APIs. Substack and your own website are shown from their RSS feeds; Substack and X posts are reminders: Substack has no posting API, and posting to X through its API is not built.
 - A Stats page with the numbers of your channels side by side: followers, views, reach, what was shared, your top posts and where your audience is. See [Statistics](#statistics).
 - One post, several channels: a post folder holds one markdown file per channel, so each channel can have its own text and pictures.
-- Replies on Threads and LinkedIn after the first `---` in a post. A LinkedIn reply can be posted by another connected account: `--- joop-linkedin`.
+- Replies on Threads and LinkedIn after the first `---` in a post. A wait after the separator (`--- +15m`, `+2h`, `+1d`, counted from the part above it) posts that reply later by itself. A LinkedIn reply can be posted by another connected account: `--- joop-linkedin`.
 - An ideas inbox you can fill from a bookmarklet or a Telegram bot (send `/planned` to the bot to see what is coming; its reminders for posts you make by hand come with the text and the media), and entities (`[[Name]]`) that become real mentions on LinkedIn and Instagram.
 - A story you post by hand on Instagram is linked to its post by comparing the pictures.
 - A late post is skipped, never posted late.

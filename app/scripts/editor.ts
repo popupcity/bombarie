@@ -15,7 +15,7 @@ import { videoCover } from './videocover.ts';
 import { PLATFORM_LABEL, type Platform, type PostStatus } from '../../src/types.ts';
 import { ADD_TILE, BOX, BOX_TEXT, BY_PHOTO, byWhom, githubAvatar, plannedText, segmentLook } from '../lib/ui.ts';
 import { autocomplete } from './autocomplete.ts';
-import { allMedia, joinThread, splitThread } from '../../src/parts.ts';
+import { afterText, allMedia, joinThread, splitThread } from '../../src/parts.ts';
 import './datepicker.ts';
 import { h } from './dom.ts';
 import { movable, moving } from './motion.ts';
@@ -121,6 +121,12 @@ function init(root: HTMLElement) {
         }
         const item = comment.content.firstElementChild!.cloneNode(true) as HTMLElement;
         item.querySelector('[data-comment-text]')!.replaceChildren(...spans(segments));
+        const wait = replyParts()[index]?.after;
+        const when = item.querySelector<HTMLElement>('[data-comment-when]');
+        if (wait && when) {
+          when.hidden = false;
+          item.querySelector('[data-comment-time]')!.textContent = afterText(wait).slice(1);
+        }
         const other = authorOf(replyParts()[index]?.by);
         if (other) {
           item.querySelector('[data-comment-name]')!.textContent = other.name;
@@ -719,7 +725,8 @@ function init(root: HTMLElement) {
     const later = replyAreas().map((area) => {
       const wrapper = area.closest<HTMLElement>('[data-reply]')!;
       const by = wrapper.dataset.by;
-      return { text: fromEdit(area.value, entities), ...(by && { by }), images: imagesOf(wrapper) };
+      const after = Number(wrapper.dataset.after) || 0;
+      return { text: fromEdit(area.value, entities), ...(by && { by }), ...(after > 0 && { after }), images: imagesOf(wrapper) };
     });
     edit(withBody(raw, replyBox ? joinThread([{ text: first }, ...later]) : first));
   };
@@ -733,6 +740,7 @@ function init(root: HTMLElement) {
       if (index >= repliesSent) continue;
       wrapper.querySelector('textarea')?.setAttribute('readonly', '');
       wrapper.querySelector<HTMLButtonElement>('[popovertarget]')?.setAttribute('disabled', '');
+      wrapper.querySelector('[data-reply-delay]')?.setAttribute('disabled', '');
       wrapper.querySelector('[data-box-media] label')?.remove();
       for (const button of wrapper.querySelectorAll<HTMLElement>('[data-tile] button:not([title="Rename"])')) button.hidden = true;
     }
@@ -784,7 +792,10 @@ function init(root: HTMLElement) {
   function paintAuthor(wrapper: HTMLElement) {
     const key = wrapper.dataset.by ?? own;
     const holder = wrapper.querySelector<HTMLElement>('[data-reply-face]')!;
-    wrapper.querySelector('[data-reply-name]')!.textContent = nameOf(key);
+    const after = Number(wrapper.dataset.after) || 0;
+    const dot = h('span', { 'aria-hidden': 'true', class: 'inline-block size-[1em] shrink-0 [&>svg]:size-full' });
+    dot.innerHTML = icons.bold.dot;
+    wrapper.querySelector('[data-reply-name]')!.replaceChildren(nameOf(key), ...(after > 0 ? [dot, afterText(after).slice(1)] : []));
     holder.querySelector('[data-face-image]')!.replaceChildren(face(key));
     wrapper.querySelector('textarea')!.setAttribute('aria-label', `Reply by ${nameOf(key)}`);
     holder.querySelector('button')?.setAttribute('aria-label', `Reply by ${nameOf(key)}, choose another account`);
@@ -823,9 +834,36 @@ function init(root: HTMLElement) {
       commitBody();
     });
 
-  function addReplyField(text: string, by?: string, images: string[] = []): HTMLTextAreaElement {
+  const delayMenu = document.getElementById('delay-menu');
+  let delayFor: HTMLElement | null = null;
+  function paintDelay(wrapper: HTMLElement) {
+    paintAuthor(wrapper);
+  }
+  document.addEventListener(
+    'click',
+    (event) => {
+      const trigger = (event.target as Element).closest<HTMLElement>('[data-reply-delay]');
+      if (!trigger || !delayMenu) return;
+      delayFor = trigger.closest<HTMLElement>('[data-reply]');
+      const current = Number(delayFor?.dataset.after) || 0;
+      for (const option of delayMenu.querySelectorAll<HTMLElement>('[data-after]')) option.querySelector('svg')!.parentElement!.classList.toggle('invisible', Number(option.dataset.after) !== current);
+    },
+    true
+  );
+  for (const option of delayMenu?.querySelectorAll<HTMLElement>('[data-after]') ?? [])
+    option.addEventListener('click', () => {
+      delayMenu?.hidePopover();
+      if (!delayFor) return;
+      const minutes = Number(option.dataset.after);
+      if (minutes > 0) delayFor.dataset.after = String(minutes);
+      else delete delayFor.dataset.after;
+      paintDelay(delayFor);
+      commitBody();
+    });
+
+  function addReplyField(text: string, by?: string, images: string[] = [], after = 0): HTMLTextAreaElement {
     replyCounter += 1;
-    const area = h('textarea', { id: `reply-${replyCounter}`, rows: '4', placeholder: 'Write the reply. Type @ to mention.', 'aria-label': 'Reply', class: `${BOX_TEXT} min-h-16 pr-8 text-lg` }) as HTMLTextAreaElement;
+    const area = h('textarea', { id: `reply-${replyCounter}`, rows: '4', placeholder: 'Write the reply. Type @ to mention.', 'aria-label': 'Reply', class: `${BOX_TEXT} min-h-16 pr-22 text-lg` }) as HTMLTextAreaElement;
     area.value = text;
     const remove = ($<HTMLTemplateElement>('reply-remove').content.firstElementChild as HTMLElement).cloneNode(true) as HTMLElement;
     remove.addEventListener('click', () => {
@@ -837,9 +875,10 @@ function init(root: HTMLElement) {
         renderImages(readFields(raw));
       });
     });
-    const name = h('p', { 'data-reply-name': '', class: 'self-center text-sm text-ink-soft md:self-start' });
+    const name = h('p', { 'data-reply-name': '', class: 'flex items-center self-center text-sm text-ink-soft md:self-start' });
     const media = ($('reply-media') as HTMLTemplateElement | null)?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
-    const box = h('div', { 'data-box': true, class: `${BOX} relative col-span-2 md:col-span-1 md:col-start-2` }, h('div', { class: 'relative' }, area), ...(media ? [media] : []), remove);
+    const delay = (document.getElementById('reply-delay') as HTMLTemplateElement | null)?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
+    const box = h('div', { 'data-box': true, class: `${BOX} relative col-span-2 md:col-span-1 md:col-start-2` }, h('div', { class: 'relative' }, area), ...(media ? [media] : []), remove, ...(delay ? [delay] : []));
     const wrapper = h('div', { 'data-reply': '', class: 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2' }, replyFace(), name, box);
     const picker = media?.querySelector('input');
     picker?.addEventListener('change', () => {
@@ -849,6 +888,8 @@ function init(root: HTMLElement) {
     for (const node of media?.querySelectorAll('[id]') ?? []) node.removeAttribute('id');
     replyImages.set(wrapper, images);
     if (by && by !== own) wrapper.dataset.by = by;
+    if (after > 0) wrapper.dataset.after = String(after);
+    paintDelay(wrapper);
     movable(wrapper, `reply-${replyCounter}`);
     paintAuthor(wrapper);
     replyBox?.append(wrapper);
@@ -865,7 +906,7 @@ function init(root: HTMLElement) {
     const [first, ...later] = splitThread(text);
     body.value = toEdit(first?.text ?? '', entities);
     replyBox.replaceChildren();
-    for (const part of later) addReplyField(toEdit(part.text, entities), part.by, part.images);
+    for (const part of later) addReplyField(toEdit(part.text, entities), part.by, part.images, part.after);
     lockSentReplies();
   }
   body.addEventListener('input', commitBody);

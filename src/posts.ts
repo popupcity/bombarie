@@ -76,6 +76,7 @@ export function parsePost({ id, folder, text, channel, type, platform, entities 
     text: expanded.text,
     ...(replies.length > 0 && { replies: replies.map((reply) => reply.text) }),
     ...(replyBy.some(Boolean) && { replyBy }),
+    ...(later.some((part) => part.after) && { replyAfter: later.map((part) => part.after ?? 0) }),
     ...(later.some((part) => part.images) && { replyImages: later.map((part) => part.images ?? []) })
   };
 }

@@ -27,11 +27,11 @@ const { notices } = Astro.props;
           {notices.map((notice) => {
             const body = (
               <span class="flex min-w-0 flex-col gap-1">
-                <span class="flex flex-wrap items-center gap-x-1 gap-y-1">
+                <span class="flex flex-wrap items-center gap-y-1">
                   <span class="text-(--tone-text)">{notice.label}</span>
                   {notice.where.map((part) => (
                     <>
-                      <Icon name="dot" weight="fill" class="text-ink-soft" />
+                      <Icon name="dot" weight="bold" class="text-ink-soft" />
                       <span>{part}</span>
                     </>
                   ))}

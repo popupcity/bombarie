@@ -67,6 +67,7 @@ export interface Post {
   replies?: string[];
   replyBy?: string[];
   replyImages?: string[][];
+  replyAfter?: number[];
 }
 
 export interface Credentials {
@@ -81,6 +82,7 @@ export interface RepliesDone {
   by?: string[];
   last?: string;
   ids?: string[];
+  stopped?: string;
 }
 
 export interface Speaker {
