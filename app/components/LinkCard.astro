@@ -8,7 +8,7 @@ interface Props {
   class?: string;
 }
 const { link, stacked = false, class: className } = Astro.props;
-const domain = link ? link.replace(/^https?:\/\//, '').split('/')[0] : '';
+const domain = link ? link.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0] : '';
 ---
 
 {

@@ -135,7 +135,7 @@ function init(root: HTMLElement) {
       for (const card of cards) {
         card.dataset.valid = valid ? '1' : '';
         if (card instanceof HTMLAnchorElement && valid) card.href = address;
-        card.querySelector('[data-card-site]')!.textContent = found.site ?? host;
+        card.querySelector('[data-card-site]')!.textContent = host;
         card.querySelector('[data-card-title]')!.textContent = found.title ?? '';
         const description = card.querySelector('[data-card-description]');
         if (description) description.textContent = found.description ?? '';
@@ -146,7 +146,7 @@ function init(root: HTMLElement) {
       lockLink();
     };
     if (!valid) return fill({}, '');
-    const host = new URL(address).hostname;
+    const host = new URL(address).hostname.replace(/^www\./, '');
     fill({}, host);
     const asked = ++cardAsked;
     const response = await fetch('/api/link-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: address }) }).catch(() => null);
