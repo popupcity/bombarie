@@ -21,7 +21,7 @@ const COPY = [
   'letterSpacing'
 ] as const;
 
-const MARKS = { linkedin: 'bg-linkedin', instagram: 'bg-instagram', bluesky: 'bg-bluesky' } as const;
+const MARKS = { linkedin: 'bg-linkedin', instagram: 'bg-instagram', bluesky: 'bg-bluesky', facebook: 'bg-facebook' } as const;
 
 function caretAt(area: HTMLTextAreaElement, position: number): { x: number; y: number; height: number } {
   const style = getComputedStyle(area);
@@ -93,7 +93,7 @@ export function autocomplete(area: HTMLTextAreaElement, kind: Trigger, entities:
             }
           },
           h('span', {}, entity.name),
-          h('span', { class: 'flex gap-1' }, ...(platform === 'linkedin' ? [mark('linkedin', entity.linkedin !== undefined)] : platform === 'instagram' || platform === 'threads' ? [mark('instagram', entity.instagram !== undefined)] : platform === 'bluesky' ? [mark('bluesky', entity.bluesky !== undefined)] : []))
+          h('span', { class: 'flex gap-1' }, ...(platform === 'linkedin' ? [mark('linkedin', entity.linkedin !== undefined)] : platform === 'instagram' || platform === 'threads' ? [mark('instagram', entity.instagram !== undefined)] : platform === 'bluesky' ? [mark('bluesky', entity.bluesky !== undefined)] : platform === 'facebook' ? [mark('facebook', entity.facebook !== undefined)] : []))
         )
       )
     );

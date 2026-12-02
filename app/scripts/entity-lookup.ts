@@ -46,3 +46,33 @@ button?.addEventListener('click', async () => {
     done();
   }
 });
+
+const facebookButton = document.getElementById('facebook-lookup') as HTMLButtonElement | null;
+const facebookField = document.getElementById('facebook') as HTMLInputElement | null;
+const PAGE = /^\d{5,}$|facebook\.com\/(?:p\/[^/?#]*-|profile\.php\?id=)\d{5,}/;
+
+function facebookSync(): void {
+  if (facebookField && facebookButton) facebookButton.hidden = PAGE.test(facebookField.value.trim());
+}
+
+facebookField?.addEventListener('input', facebookSync);
+facebookSync();
+
+facebookButton?.addEventListener('click', async () => {
+  if (!facebookField) return;
+  const done = busy(facebookButton, 'Looking up…');
+  try {
+    const response = await fetch('/api/entities/lookup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: facebookField.value }) });
+    const data = (await response.json()) as { name?: string; id?: string; error?: string };
+    if (!response.ok || !data.id) {
+      toast(sentence(data.error ?? 'The lookup failed'), 'bad');
+      return;
+    }
+    facebookField.value = data.id;
+    if (name && name.value.trim() === '') name.value = data.name ?? '';
+    toast(sentence(`Found ${data.name ?? 'the page'}`), 'ok');
+    facebookSync();
+  } finally {
+    done();
+  }
+});

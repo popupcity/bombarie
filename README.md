@@ -27,7 +27,7 @@ What follows is what has been used live, not what the code claims. Everything el
 | Instagram | one picture, a carousel | story, Reel, video |
 | Threads | text, pictures, a video, a reply | delete (Threads does not allow it) |
 | Bluesky | nothing yet | text, links, mentions, pictures, a link card, replies, delete |
-| Facebook page | nothing yet | text, pictures |
+| Facebook page | nothing yet | text, pictures, page tags (untested) |
 | Substack | notes as reminders | nothing is posted automatically |
 | X | nothing yet | notes as reminders, nothing is posted automatically |
 | LinkedIn company page | not supported | |

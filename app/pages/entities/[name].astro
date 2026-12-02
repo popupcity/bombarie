@@ -25,7 +25,7 @@ if (Astro.request.method === 'POST') {
       setOutcome({ name: 'entity', ok: true, message: `${entity.name} is deleted.` });
       return Astro.redirect('/entities', 303);
     }
-    const saved = await updateEntity(root, entity.slug, { name: String(form.get('name') ?? ''), linkedin: String(form.get('linkedin') ?? ''), instagram: String(form.get('instagram') ?? ''), bluesky: String(form.get('bluesky') ?? '') });
+    const saved = await updateEntity(root, entity.slug, { name: String(form.get('name') ?? ''), linkedin: String(form.get('linkedin') ?? ''), instagram: String(form.get('instagram') ?? ''), bluesky: String(form.get('bluesky') ?? ''), facebook: String(form.get('facebook') ?? '') });
     setOutcome({ name: 'entity', ok: true, message: saved.posts > 0 ? `Saved. Updated ${saved.posts} ${saved.posts === 1 ? 'post' : 'posts'}.` : 'Saved.' });
     return Astro.redirect(`/entities/${saved.slug}`, 303);
   } catch (err) {
@@ -46,7 +46,7 @@ const toast = failure ? { tone: 'bad', text: failure } : outcome && outcome.name
     </header>
     {toast && <div hidden data-toast={toast.text} data-tone={toast.tone} />}
     <div class="lg:w-2/3">
-      <EntityForm linkedin={entity.linkedin ?? ''} instagram={entity.instagram ?? ''} bluesky={entity.bluesky ?? ''}>
+      <EntityForm linkedin={entity.linkedin ?? ''} instagram={entity.instagram ?? ''} bluesky={entity.bluesky ?? ''} facebook={entity.facebook ?? ''}>
         <span slot="actions" title={blocked} class="ml-auto inline-block">
           <TrashButton label="Delete entity" title={blocked ? undefined : 'Delete entity'} data-open="delete-entity" disabled={blocked !== undefined} />
         </span>

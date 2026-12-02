@@ -77,11 +77,13 @@ function previewPart(body: string, platform: Platform, entities: Entities): Prev
       chunks.push({ kind: 'handle', text: `@${entity.instagram}` });
     } else if (platform === 'bluesky' && entity.bluesky) {
       chunks.push({ kind: 'handle', text: `@${entity.bluesky}` });
+    } else if (platform === 'facebook' && entity.facebook) {
+      chunks.push({ kind: 'handle', text: entity.name });
     } else if (platform === 'linkedin' && entity.linkedin) {
       mentions[entity.name] = entity.linkedin;
       chunks.push({ kind: 'text', text: entity.name });
     } else {
-      if (platform !== 'facebook' && platform !== 'x' && platform !== 'substack' && platform !== 'website') notes.push(`${entity.name} has no ${PLATFORM_LABEL[platform === 'threads' ? 'instagram' : platform]} ID and is posted as plain text`);
+      if (platform !== 'x' && platform !== 'substack' && platform !== 'website') notes.push(`${entity.name} has no ${PLATFORM_LABEL[platform === 'threads' ? 'instagram' : platform]} ID and is posted as plain text`);
       chunks.push({ kind: 'plain', text: entity.name });
     }
   }
