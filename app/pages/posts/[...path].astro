@@ -267,12 +267,13 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
               <div class="flex flex-col gap-2">
                 {threaded && <Text variant="small" class="text-ink-soft">Post</Text>}
               <div data-box class:list={[BANDS, 'relative']}>
+                <div class="flex flex-col divide-y divide-line">
                 <div class:list={[BAND, 'relative has-[>textarea[hidden]]:hidden']}>
                   <textarea id="body" rows="1" hidden={variant.type === 'story' && !(fields.ok && fields.manual)} placeholder="Write your post. Type @ to mention." class:list={[BOX_TEXT, 'min-h-32 text-lg', copyText && 'pr-8']}>{shown}</textarea>
                 </div>
                 {
                   linkable && (
-                    <div class:list={[BAND, 'flex flex-col gap-4']}>
+                    <div id="link-band" class:list={[BAND, 'flex flex-col gap-4']}>
                       <Field label="Link" for="link">
                         <Input id="link" type="url" label="Link" value={fields.ok ? fields.link : ''} placeholder="https://" {...quiet} />
                       </Field>
@@ -284,6 +285,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                   <ul id="image-list" class="contents"></ul>
                   <template id="image-tile"><ImageTile arrows /></template>
                   <Dropzone inputId="image-input" accept={accept} title={pdfOk || videoOk ? 'Add media' : 'Add images'} class="size-32 sm:size-40" />
+                </div>
                 </div>
                 <Button id="copy-text" type="button" variant="quiet" size="sm" icon aria-label="Copy text" title="Copy text" hidden={!copyText} class="absolute top-3 right-3"><Icon name="copy" /></Button>
               </div>

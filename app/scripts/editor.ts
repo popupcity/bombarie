@@ -116,19 +116,14 @@ function init(root: HTMLElement) {
     const fields = readFields(raw);
     return fields.ok && fields.images.length > 0;
   };
+  const linkTaken = () => Boolean(link) && link!.value.trim() !== '';
   function lockLink() {
     if (!link) return;
     const withPictures = pictured();
-    const withLink = link.value.trim() !== '';
-    link.disabled = withPictures;
-    link.title = withPictures ? 'A post with pictures cannot also have a link' : '';
+    const withLink = linkTaken();
+    document.getElementById('link-band')!.hidden = withPictures && !withLink;
     const tile = document.getElementById('image-dropzone');
-    const input = document.getElementById('image-input') as HTMLInputElement | null;
-    if (input && tile) {
-      input.disabled = withLink;
-      tile.title = withLink ? 'A post with a link cannot also have pictures' : '';
-      tile.classList.toggle('opacity-(--dim)', withLink);
-    }
+    if (tile) tile.hidden = withLink && !withPictures;
     for (const card of document.querySelectorAll<HTMLElement>('[data-card]')) card.hidden = withPictures || !card.dataset.valid;
   }
   async function showCard() {
@@ -203,7 +198,7 @@ function init(root: HTMLElement) {
     const stem = name.replace(/\.[^.]+$/, '');
     const pencil = h('span', { class: 'transition shrink-0 opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 [&>svg]:size-4' });
     pencil.innerHTML = icons.regular['pencil-simple'];
-    const label = h('button', { type: 'button', title: 'Rename', class: 'transition group flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left text-sm text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink' }, h('span', { class: 'truncate' }, name), pencil);
+    const label = h('button', { type: 'button', title: 'Rename', 'data-plain': '', class: 'transition group flex h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-sm text-left text-sm text-ink-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink' }, h('span', { class: 'truncate' }, name), pencil);
     label.addEventListener('click', () => {
       const input = h('input', {
         value: stem,
@@ -1043,7 +1038,7 @@ function init(root: HTMLElement) {
     const wrapper = from?.closest('[data-reply]');
     return wrapper?.querySelector('[data-box-media] label') ? wrapper : undefined;
   };
-  const addTo = (files: File[], reply: Element | undefined) => void addImages(reply ? files.filter((file) => file.type !== 'application/pdf') : files, reply);
+  const addTo = (files: File[], reply: Element | undefined) => !reply && linkTaken() ? undefined : void addImages(reply ? files.filter((file) => file.type !== 'application/pdf') : files, reply);
   const droppable = (file: File): boolean => file.type.startsWith('image/') || $<HTMLInputElement>('image-input').accept.split(',').includes(file.type);
   root.addEventListener('drop', (event) => {
     depth = 0;
