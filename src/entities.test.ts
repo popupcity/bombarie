@@ -161,26 +161,3 @@ test('renaming an entity moves its file, keeps the notes and rewrites the mentio
   await assert.rejects(updateEntity(root, 'jan', { name: 'New', linkedin: '', instagram: '' }), /too close/);
   assert.deepEqual(await updateEntity(root, 'jan', { name: 'Jan', linkedin: '', instagram: '' }), { slug: 'jan', name: 'Jan', posts: 0 });
 });
-
-test('a Facebook page is its numeric ID, taken from a page address, and becomes a tag', async () => {
-  const { pageId } = await import('./entities.ts');
-  assert.equal(pageId('https://www.facebook.com/p/Corgi-Insurance-61582918148848/'), '61582918148848');
-  assert.equal(pageId('https://www.facebook.com/profile.php?id=61582918148848'), '61582918148848');
-  assert.equal(pageId('323654139342'), '323654139342');
-  assert.equal(pageId(''), '');
-  assert.throws(() => pageId('https://www.facebook.com/popupcity'), /page address with the ID/);
-  const { entities } = loadEntities(project({ 'corgi.md': '---\nname: Corgi\nfacebook: "61582918148848"\n---\n' }));
-  assert.deepEqual(expandWikilinks('Hi [[Corgi]]', 'facebook', entities), { text: 'Hi @[61582918148848]', mentions: {} });
-});
-
-test('a Facebook page lookup reads the name and the profile ID from the public page, and only for a plain page address', async () => {
-  const { pageFrom, readPage } = await import('./facebook-lookup.ts');
-  assert.equal(pageFrom('https://www.facebook.com/popupcity'), 'popupcity');
-  assert.equal(pageFrom('https://m.facebook.com/popupcity/'), 'popupcity');
-  assert.equal(pageFrom('https://www.facebook.com/p/Corgi-Insurance-61582918148848/'), null);
-  assert.equal(pageFrom('http://www.facebook.com/popupcity'), null);
-  assert.equal(pageFrom('https://example.com/popupcity'), null);
-  const html = '<meta property="og:title" content="Pop-Up City | Amsterdam " /><a href="fb://profile/100064669844852"></a>"userID":"100064669844852" "userID":"1"';
-  assert.deepEqual(readPage(html), { name: 'Pop-Up City', id: '100064669844852' });
-  assert.equal(readPage('<title>Log in</title>'), null);
-});

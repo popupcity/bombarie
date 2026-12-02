@@ -6,17 +6,16 @@ import { slugify } from './campaign.ts';
 import { entityKey } from './mentions.ts';
 import type { Entities, Entity } from './mentions.ts';
 
-const KEYS = new Set(['name', 'linkedin', 'instagram', 'bluesky', 'facebook']);
+const KEYS = new Set(['name', 'linkedin', 'instagram', 'bluesky']);
 const URN = /^urn:li:(person|organization):\S+$/;
 const HANDLE = /^[A-Za-z0-9._]+$/;
-const PAGE_ID = /^\d{5,}$/;
 const BLUESKY = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
 
 function parseEntity(slug: string, text: string): Entity {
   const { data } = splitFrontmatter(`${text}\n`);
   if (!isRecord(data)) throw new Error('the properties at the top must be name: value lines, starting with name');
   for (const key of Object.keys(data)) {
-    if (!KEYS.has(key)) throw new Error(`unknown key "${key}"; use name, linkedin, instagram, bluesky or facebook`);
+    if (!KEYS.has(key)) throw new Error(`unknown key "${key}"; use name, linkedin, instagram or bluesky`);
   }
   if (typeof data.name !== 'string' || data.name.trim() === '') throw new Error('name is missing');
   const name = data.name.trim();
@@ -39,11 +38,6 @@ function parseEntity(slug: string, text: string): Entity {
       throw new Error('bluesky must be a handle such as name.bsky.social, without @');
     }
     entity.bluesky = data.bluesky;
-  }
-  if (data.facebook !== undefined) {
-    const id = String(data.facebook);
-    if (!PAGE_ID.test(id)) throw new Error('facebook must be the numeric page ID');
-    entity.facebook = id;
   }
   return entity;
 }
@@ -75,28 +69,19 @@ export function findEntity(root: string, slug: string): Entity | undefined {
 const entityFile = (root: string, slug: string): string => join(root, 'entities', `${slug}.md`);
 const yamlText = (text: string): string => (/^[\p{L}\p{N}][\p{L}\p{N} ._()-]*$/u.test(text) && !text.endsWith(' ') ? text : JSON.stringify(text));
 
-type EntityInput = { name: string; linkedin: string; instagram: string; bluesky?: string; facebook?: string };
-
-export function pageId(input: string): string {
-  const text = input.trim();
-  if (text === '' || PAGE_ID.test(text)) return text;
-  const found = /facebook\.com\/(?:p\/[^/?#]*-|profile\.php\?id=)(\d{5,})/.exec(text);
-  if (!found) throw new Error('facebook must be a page address with the ID in it (facebook.com/p/Name-123…) or the numeric page ID');
-  return found[1] as string;
-}
+type EntityInput = { name: string; linkedin: string; instagram: string; bluesky?: string };
 
 function clean(input: EntityInput): Required<EntityInput> {
   const name = input.name.trim();
   const linkedin = input.linkedin.trim();
   const instagram = input.instagram.trim().replace(/^@/, '');
   const bluesky = (input.bluesky ?? '').trim().replace(/^@/, '').toLowerCase();
-  const facebook = pageId(input.facebook ?? '');
   if (!/[A-Za-z0-9À-ÿ]/.test(name)) throw new Error('give it a name with letters or numbers in it');
   if (/[[\]|#/\\]/.test(name) || name.startsWith('.')) throw new Error('the name cannot contain [ ] | # / or \\');
   if (linkedin !== '' && !URN.test(linkedin)) throw new Error('linkedin must be a urn:li:person: or urn:li:organization: urn');
   if (instagram !== '' && !HANDLE.test(instagram)) throw new Error('instagram must be a handle without @');
   if (bluesky !== '' && !BLUESKY.test(bluesky)) throw new Error('bluesky must be a handle such as name.bsky.social, without @');
-  return { name, linkedin, instagram, bluesky, facebook };
+  return { name, linkedin, instagram, bluesky };
 }
 
 function slugFor(name: string, others: Entity[]): string {
@@ -106,8 +91,8 @@ function slugFor(name: string, others: Entity[]): string {
   return slug;
 }
 
-const render = ({ name, linkedin, instagram, bluesky, facebook }: Required<EntityInput>, body: string): string => {
-  const lines = [`name: ${yamlText(name)}`, ...(linkedin ? [`linkedin: ${linkedin}`] : []), ...(instagram ? [`instagram: ${instagram}`] : []), ...(bluesky ? [`bluesky: ${bluesky}`] : []), ...(facebook ? [`facebook: "${facebook}"`] : [])];
+const render = ({ name, linkedin, instagram, bluesky }: Required<EntityInput>, body: string): string => {
+  const lines = [`name: ${yamlText(name)}`, ...(linkedin ? [`linkedin: ${linkedin}`] : []), ...(instagram ? [`instagram: ${instagram}`] : []), ...(bluesky ? [`bluesky: ${bluesky}`] : [])];
   return `---\n${lines.join('\n')}\n---\n${body === '' ? '' : `\n${body}\n`}`;
 };
 

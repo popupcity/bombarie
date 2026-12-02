@@ -12,11 +12,10 @@ interface Props {
   linkedin: string;
   instagram: string;
   bluesky?: string;
-  facebook?: string;
   error?: string;
 }
 const SPELLING = 'Type @ in a post to mention it. On LinkedIn the name must be spelled exactly like the page, capitals included.';
-const { linkedin, instagram, bluesky = '', facebook = '', error = '' } = Astro.props;
+const { linkedin, instagram, bluesky = '', error = '' } = Astro.props;
 ---
 
 <Form id="entity-form">
@@ -37,14 +36,6 @@ const { linkedin, instagram, bluesky = '', facebook = '', error = '' } = Astro.p
     </Field>
     <Field label="Instagram" for="instagram">
       <Input id="instagram" name="instagram" label="Instagram" value={instagram} placeholder="@username" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
-    </Field>
-    <Field label="Facebook" for="facebook">
-      <div class="flex items-center gap-3">
-        <div class="min-w-0 flex-1">
-          <Input id="facebook" name="facebook" label="Facebook" value={facebook} placeholder="Paste a page address, or the page ID" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
-        </div>
-        <Button id="facebook-lookup" type="button" variant="outline">Look up</Button>
-      </div>
     </Field>
     <Field label="Bluesky" for="bluesky">
       <Input id="bluesky" name="bluesky" label="Bluesky" value={bluesky} placeholder="name.bsky.social" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />

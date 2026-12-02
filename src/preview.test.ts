@@ -29,13 +29,11 @@ test('an entity without an id for the platform is plain text with a note', () =>
   assert.deepEqual(notes, ['Poppo has no LinkedIn ID and is posted as plain text']);
 });
 
-test('instagram turns the link into the handle, facebook into the page name, or plain text with a note without an ID', () => {
+test('instagram turns the link into the handle, facebook into the plain name', () => {
   assert.deepEqual(preview('[[Pop-Up City]]', 'instagram', entities).segments, [{ kind: 'handle', text: '@popupcity' }]);
   const facebook = preview('[[Pop-Up City]]', 'facebook', entities);
   assert.deepEqual(facebook.segments, [{ kind: 'plain', text: 'Pop-Up City' }]);
-  assert.deepEqual(facebook.notes, ['Pop-Up City has no Facebook ID and is posted as plain text']);
-  const tagged = new Map(entities).set('pop-up city', { ...entities.get('pop-up city')!, facebook: '323654139342' });
-  assert.deepEqual(preview('[[Pop-Up City]]', 'facebook', tagged).segments, [{ kind: 'handle', text: 'Pop-Up City' }]);
+  assert.deepEqual(facebook.notes, []);
 });
 
 test('an unknown entity stays visible and is reported', () => {
