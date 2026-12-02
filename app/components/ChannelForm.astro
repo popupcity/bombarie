@@ -18,8 +18,9 @@ interface Props {
   umami?: { address: string; keySaved: boolean; sites: UmamiSite[]; site?: string | undefined };
   setup?: { clientId: string; secretSaved: boolean; configId: string; redirectUri: string };
   remove?: { id: string; label: string; blocked?: string };
+  keySaved?: boolean;
 }
-const { formId, platform, handle = '', feed = '', umami, setup, remove } = Astro.props;
+const { formId, platform, handle = '', feed = '', umami, setup, remove, keySaved = false } = Astro.props;
 const hasFeed = platform === 'substack' || platform === 'website';
 const hint = `${platform === 'substack' ? 'The RSS address of this publication' : 'The address of an RSS or Atom feed'}. The posts it lists show in the List and the Calendar. Nothing is posted ${platform === 'substack' ? 'to Substack ' : ''}from here.`;
 ---
@@ -34,6 +35,18 @@ const hint = `${platform === 'substack' ? 'The RSS address of this publication' 
         <Field label="Handle" for="handle">
           <Input id="handle" name="handle" label="Handle" value={handle} placeholder="@username" {...quiet} />
         </Field>
+      )
+    }
+    {
+      platform === 'bluesky' && (
+        <>
+          <Field label="Handle" for="handle">
+            <Input id="handle" name="handle" label="Handle" value={handle} placeholder="name.bsky.social" {...quiet} />
+          </Field>
+          <Field label="App password" for="blueskyPassword" hint="Make one at bsky.app/settings/app-passwords. Your own password is never needed.">
+            <Input id="blueskyPassword" name="blueskyPassword" type="password" label="App password" value={keySaved ? '••••••••••••••••' : ''} {...quiet} />
+          </Field>
+        </>
       )
     }
     {
@@ -81,5 +94,5 @@ const hint = `${platform === 'substack' ? 'The RSS address of this publication' 
     copy.textContent = 'Copied';
   });
   redirect?.addEventListener('focus', () => redirect.select());
-  for (const id of ['clientSecret', 'umamiKey']) document.getElementById(id)?.addEventListener('focus', (event) => (event.target as HTMLInputElement).select());
+  for (const id of ['clientSecret', 'umamiKey', 'blueskyPassword']) document.getElementById(id)?.addEventListener('focus', (event) => (event.target as HTMLInputElement).select());
 </script>

@@ -2,7 +2,8 @@
 import Text from '@popupcity/ui/src/components/Text.astro';
 import Alert from '@popupcity/ui/src/components/Alert.astro';
 import Button from '@popupcity/ui/src/components/Button.astro';
-import { addChannel, PLATFORMS, setFeed, setHandle } from '../../../../src/channels.ts';
+import { connectBluesky } from '../../../../src/bluesky.ts';
+import { addChannel, PLATFORMS, removeChannel, setFeed, setHandle } from '../../../../src/channels.ts';
 import { feedUrlProblem } from '../../../../src/feed.ts';
 import { listSites, saveUmami } from '../../../../src/umami.ts';
 import { tokensPath } from '../../../../src/secrets.ts';
@@ -25,17 +26,18 @@ const instagram = platform === 'instagram';
 const facebook = platform === 'facebook';
 const meta = instagram || facebook;
 const threads = platform === 'threads';
+const bluesky = platform === 'bluesky';
 const connectable = platform === 'linkedin' || meta || threads;
 const hasFeed = platform === 'substack' || platform === 'website';
 const website = platform === 'website';
 const savedApp = connectable ? await appSaved(platform).catch(() => null) : null;
 
 let error = '';
-let values = { name: '', handle: '', feed: '', umami: '', umamiKey: '', clientId: '', clientSecret: '', configId: '' };
+let values = { name: '', handle: '', feed: '', umami: '', umamiKey: '', clientId: '', clientSecret: '', configId: '', blueskyPassword: '' };
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const text = (key: string): string => String(form.get(key) ?? '').trim();
-  values = { name: text('name'), handle: text('handle'), feed: text('feed'), umami: text('umami'), umamiKey: text('umamiKey'), clientId: text('clientId'), clientSecret: text('clientSecret'), configId: text('configId') };
+  values = { name: text('name'), handle: text('handle'), feed: text('feed'), umami: text('umami'), umamiKey: text('umamiKey'), clientId: text('clientId'), clientSecret: text('clientSecret'), configId: text('configId'), blueskyPassword: text('blueskyPassword') };
   const connect = form.get('intent') === 'connect';
   try {
     const feedProblem = hasFeed && values.feed !== '' ? feedUrlProblem(values.feed) : null;
@@ -50,6 +52,14 @@ if (Astro.request.method === 'POST') {
     if (appGiven) await saveApp(platform, values, Astro.url.origin);
     const key = await addChannel(root, { platform, name: values.name });
     if (instagram) await setHandle(root, key, values.handle);
+    if (bluesky) {
+      try {
+        await connectBluesky({ root, name: key, handle: values.handle, password: values.blueskyPassword, tokens: tokensPath(), fetchImpl: fetch });
+      } catch (err) {
+        await removeChannel(root, key);
+        throw err;
+      }
+    }
     if (hasFeed) await setFeed(root, key, values.feed);
     if (website && values.umami !== '') await saveUmami(root, tokensPath(), key, { address: values.umami, key: values.umamiKey }, fetch);
     const ready = connectable && (savedApp !== null || appGiven);
@@ -77,8 +87,8 @@ const redirectUri = callbackUrl(Astro.url.origin);
         <PlatformMark platform={platform} class="size-6" />
         <span>{PLATFORM_LABEL[platform]}</span>
       </div>
-      <Text slot="rows" variant="small" class="text-ink-soft">{connectable ? `Saves the channel and opens ${PLATFORM_LABEL[platform]} so you can give access.` : 'Saves the channel.'}</Text>
-      <Button slot="actions" type="submit" form="add-form" name="intent" value={connectable ? 'connect' : 'add'} >{connectable ? 'Connect channel' : 'Add channel'}</Button>
+      <Text slot="rows" variant="small" class="text-ink-soft">{bluesky ? 'Saves the channel and signs in to Bluesky.' : connectable ? `Saves the channel and opens ${PLATFORM_LABEL[platform]} so you can give access.` : 'Saves the channel.'}</Text>
+      <Button slot="actions" type="submit" form="add-form" name="intent" value={connectable ? 'connect' : 'add'} >{connectable || bluesky ? 'Connect channel' : 'Add channel'}</Button>
     </ChannelForm>
   </div>
 </Shell>

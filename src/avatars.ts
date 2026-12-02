@@ -4,7 +4,7 @@ import sharp from 'sharp';
 import { setChannelField } from './channels.ts';
 
 const MAX_BYTES = 5 * 1024 * 1024;
-const ALLOWED_HOSTS = ['licdn.com', 'cdninstagram.com', 'fbcdn.net'];
+const ALLOWED_HOSTS = ['licdn.com', 'cdninstagram.com', 'fbcdn.net', 'bsky.app'];
 
 export function checkAvatarUrl(value: string): URL {
   let url: URL;

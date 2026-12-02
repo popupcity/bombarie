@@ -9,11 +9,11 @@ Built by [Pop-Up City](https://popupcity.net), an urban innovation studio, for i
 ## What it does
 
 - A calendar and a list of everything planned, posted and late, with a live preview per platform.
-- Posts to LinkedIn, Instagram, Facebook and Threads through their APIs. Substack and your own website are shown from their RSS feeds; Substack and X posts are reminders: Substack has no posting API, and posting to X through its API is not built.
+- Posts to LinkedIn, Instagram, Facebook, Threads and Bluesky through their APIs. Substack and your own website are shown from their RSS feeds; Substack and X posts are reminders: Substack has no posting API, and posting to X through its API is not built.
 - A Stats page with the numbers of your channels side by side: followers, views, reach, what was shared, your top posts and where your audience is. See [Statistics](#statistics).
 - One post, several channels: a post folder holds one markdown file per channel, so each channel can have its own text and pictures.
-- Replies on Threads and LinkedIn after the first `---` in a post. A wait after the separator (`--- +15m`, `+2h`, `+1d`, counted from the part above it) posts that reply later by itself. A LinkedIn reply can be posted by another connected account: `--- joop-linkedin`.
-- An ideas inbox you can fill from a bookmarklet or a Telegram bot (send `/planned` to the bot to see what is coming; its reminders for posts you make by hand come with the text and the media), and entities (`[[Name]]`) that become real mentions on LinkedIn and Instagram.
+- Replies on Threads, Bluesky and LinkedIn after the first `---` in a post. A wait after the separator (`--- +15m`, `+2h`, `+1d`, counted from the part above it) posts that reply later by itself. A LinkedIn reply can be posted by another connected account: `--- joop-linkedin`.
+- An ideas inbox you can fill from a bookmarklet or a Telegram bot (send `/planned` to the bot to see what is coming; its reminders for posts you make by hand come with the text and the media), and entities (`[[Name]]`) that become real mentions on LinkedIn, Instagram and Bluesky.
 - A story you post by hand on Instagram is linked to its post by comparing the pictures.
 - A late post is skipped, never posted late.
 
@@ -26,12 +26,13 @@ What follows is what has been used live, not what the code claims. Everything el
 | LinkedIn (person) | text, images, a video, a reply on a post | delete a post or a reply, PDF |
 | Instagram | one picture, a carousel | story, Reel, video |
 | Threads | text, pictures, a video, a reply | delete (Threads does not allow it) |
+| Bluesky | nothing yet | text, links, mentions, pictures, a link card, replies, delete |
 | Facebook page | nothing yet | text, pictures |
 | Substack | notes as reminders | nothing is posted automatically |
 | X | nothing yet | notes as reminders, nothing is posted automatically |
 | LinkedIn company page | not supported | |
 
-Each platform needs your own developer app (Meta, LinkedIn, Threads). The setup steps are in the app: open a channel, or add one, and choose Setup guide. LinkedIn replies use the `w_member_social` scope.
+Each platform needs your own developer app (Meta, LinkedIn, Threads); Bluesky needs only an app password you make in its settings. The setup steps are in the app: open a channel, or add one, and choose Setup guide. LinkedIn replies use the `w_member_social` scope.
 
 ## Statistics
 
@@ -42,6 +43,7 @@ Bombarie fetches the numbers itself, once a day (Instagram stories every two hou
 | Instagram | followers, views (posts and stories), reach, posts, stories, audience by country and city, who tagged you | the channel's connection |
 | Facebook page | followers, views, reach, posts, audience, who tagged you | the channel's connection, with the permissions to read insights |
 | Threads | followers, views, posts, audience | the channel's connection |
+| Bluesky | followers, posts with likes, replies, reposts and quotes (no views) | the channel's connection |
 | Substack | followers, views, newsletters, audience by country | you upload the CSV files Substack lets you download |
 | Website | where your visitors come from, and the pageviews of each article in your feed | a self-hosted [Umami](https://umami.is) |
 | LinkedIn | nothing yet | LinkedIn gives these numbers only to approved apps |

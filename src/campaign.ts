@@ -289,7 +289,7 @@ export async function addVariant(root: string, store: ContentStore, folder: stri
     if (images.length !== fields.images.length) text = withImages(text, images);
     const current = readFields(text);
     const thread = splitThread(current.ok ? current.body : fields.body);
-    if (platform !== 'linkedin' && platform !== 'threads' && thread.length > 1) text = withBody(text, joinThread(thread.slice(0, 1)));
+    if (platform !== 'linkedin' && platform !== 'threads' && platform !== 'bluesky' && thread.length > 1) text = withBody(text, joinThread(thread.slice(0, 1)));
     else if (thread.some((part) => (part.by && platform !== 'linkedin') || (part.images && platform !== 'threads')))
       text = withBody(text, joinThread(thread.map((part) => ({ text: part.text, ...(part.after && { after: part.after }), ...(platform === 'linkedin' && part.by && { by: part.by }), ...(platform === 'threads' && part.images && { images: part.images }) }))));
   }

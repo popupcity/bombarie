@@ -12,6 +12,7 @@ import { dateLabel, postsNow } from '../../../src/plan.ts';
 import { clock, whenLabel, ymd } from '../../../src/time.ts';
 import Chip from '../../components/Chip.astro';
 import ChannelMark from '../../components/ChannelMark.astro';
+import PlatformMark from '../../components/PlatformMark.astro';
 import ChannelAvatar from '../../components/ChannelAvatar.astro';
 import TitleField from '../../components/TitleField.astro';
 import Shell from '../../layouts/Shell.astro';
@@ -151,7 +152,7 @@ const IMAGES = 'image/jpeg,image/png,image/gif,image/webp';
 const pdfOk = takesMedia(variant.platform, 'a.pdf');
 const videoOk = takesMedia(variant.platform, 'a.mp4');
 const accept = [IMAGES, pdfOk && 'application/pdf', videoOk && 'video/mp4'].filter(Boolean).join(',');
-const threaded = (variant.platform === 'threads' || variant.platform === 'linkedin') && variant.type !== 'story';
+const threaded = (variant.platform === 'threads' || variant.platform === 'linkedin' || variant.platform === 'bluesky') && variant.type !== 'story';
 const compose = variant.platform === 'substack' && variant.type === 'note' ? 'https://substack.com/notes' : COMPOSE_URL[variant.platform];
 const forcedManual = !isAutomatic(variant.platform);
 const copyText = manualNow && variant.type !== 'story';
@@ -384,8 +385,9 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                   <ActionRow label="Live">
                     {recorded.url ? (
                       <div class="flex items-center gap-3">
-                        <ValueButton href={recorded.url}>
-                          Open on {PLATFORM_LABEL[variant.platform]}
+                        <ValueButton href={recorded.url} aria-label={`Open on ${PLATFORM_LABEL[variant.platform]}`} title={`Open on ${PLATFORM_LABEL[variant.platform]}`}>
+                          <PlatformMark platform={variant.platform} class="size-5" />
+                          Open
                           <Icon name="arrow-square-out" />
                         </ValueButton>
                         {markedByHand && (
@@ -451,7 +453,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
         }
         {
           recorded?.status === 'posted' && (
-            <DeleteDialog id="delete-posted" title={`Delete this ${variant.label} post?`} variant={variant.base} platform={PLATFORM_LABEL[variant.platform]} remote={unpostable} url={recorded.url} last={campaign.variants.length === 1} />
+            <DeleteDialog id="delete-posted" title={`Delete this ${variant.label} post?`} variant={variant.base} platform={PLATFORM_LABEL[variant.platform]} mark={variant.platform} remote={unpostable} url={recorded.url} last={campaign.variants.length === 1} />
           )
         }
         <ManualDialog variant={variant.base} platform={PLATFORM_LABEL[variant.platform]} story={variant.type === 'story'} images={images.length > 0} />

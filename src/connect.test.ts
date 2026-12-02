@@ -73,7 +73,7 @@ test('only a LinkedIn person channel or an Instagram channel can be connected', 
   assert.equal(connectProblem({ platform: 'linkedin', kind: 'person' }), null);
   assert.equal(connectProblem({ platform: 'linkedin' }), null);
   assert.match(connectProblem({ platform: 'linkedin', kind: 'organization' }) ?? '', /Community Management/);
-  assert.match(connectProblem({ platform: 'substack' }) ?? '', /only LinkedIn, Instagram, Facebook and Threads/);
+  assert.match(connectProblem({ platform: 'substack' }) ?? '', /only LinkedIn, Instagram, Facebook, Threads and Bluesky/);
   assert.equal(connectProblem(undefined), 'unknown channel');
 });
 
@@ -181,11 +181,12 @@ test('finishInstagram picks the account of the handle, and refuses missing scope
   await assert.rejects(finishInstagram({ ...base, tokens: join(dir, 'x.json'), fetchImpl: instagramFetch([{ id: '1', username: 'other' }]) }), /none of the shared accounts .* is @popupcity/);
 });
 
-test('instagram, facebook and threads channels can be connected', () => {
+test('instagram, facebook, threads and bluesky channels can be connected', () => {
   assert.equal(connectProblem({ platform: 'instagram' }), null);
   assert.equal(connectProblem({ platform: 'facebook' }), null);
   assert.equal(connectProblem({ platform: 'threads' }), null);
-  assert.match(connectProblem({ platform: 'substack' }) ?? '', /only LinkedIn, Instagram, Facebook and Threads/);
+  assert.equal(connectProblem({ platform: 'bluesky' }), null);
+  assert.match(connectProblem({ platform: 'substack' }) ?? '', /only LinkedIn, Instagram, Facebook, Threads and Bluesky/);
 });
 
 const pageFetch = (assigned: Record<string, unknown>[], accounts: Record<string, unknown>[] = [], scopes = ['pages_manage_posts']) =>

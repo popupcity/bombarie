@@ -11,6 +11,7 @@ import type { OnlineDay } from './online.ts';
 import { ymd } from './time.ts';
 import { ProviderError } from './types.ts';
 import type { Credentials, Platform, SendContext } from './types.ts';
+import { readPublic } from './bluesky.ts';
 import { collectUmami } from './umami.ts';
 
 const THREADS_NUMBERS = ['views', 'likes', 'replies', 'reposts', 'quotes', 'shares'];
@@ -24,12 +25,14 @@ const STORY_NUMBERS: Record<string, string> = { views: 'views', reach: 'reach', 
 
 export const DAY_COLUMNS = {
   threads: ['date', 'followers', 'views'],
+  bluesky: ['date', 'followers'],
   instagram: ['date', 'followers', 'new_followers', 'views', 'story_views', 'reach', 'reach_followers', 'reach_others'],
   facebook: ['date', 'followers', 'new_followers', 'views', 'reach'],
   substack: ['date', 'followers', 'views']
 };
 export const POST_COLUMNS = {
   threads: ['date', 'url', 'type', 'text', ...THREADS_NUMBERS, 'updated'],
+  bluesky: ['date', 'url', 'type', 'text', 'likes', 'replies', 'reposts', 'quotes', 'updated'],
   instagram: ['date', 'url', 'type', 'text', 'views', 'reach', 'likes', 'comments', 'saved', 'shares', 'interactions', ...FOLLOW_NUMBERS, 'updated'],
   facebook: ['date', 'url', 'type', 'text', 'views', 'reach', 'likes', 'comments', 'shares', 'clicks', 'updated'],
   substack: ['date', 'url', 'type', 'text', 'views', 'follows', 'signups', 'subscribes', 'engagement_rate', 'open_rate']
@@ -194,6 +197,33 @@ export async function collectThreads(root: string, channel: string, credentials:
   return refresh(root, channel, POST_COLUMNS.threads, posts, now, 7, Number.POSITIVE_INFINITY, async (id, row) => {
     put(row, await metrics(`${id}/insights`, { metric: THREADS_NUMBERS.join(',') }), named(THREADS_NUMBERS));
   });
+}
+
+export async function collectBluesky(root: string, channel: string, credentials: Credentials, fetchImpl: typeof fetch, now: Date): Promise<void> {
+  const actor = credentials.accountId;
+  if (!actor) throw new ProviderError('this channel has no account id; use Connect again on the Channels page', 'invalid');
+  const days = daysOf(root, channel, 'views');
+  const followers = (await readPublic(fetchImpl, 'Bluesky statistics', 'app.bsky.actor.getProfile', { actor })).followersCount;
+  const today = days.day(ymd(now));
+  if (typeof followers === 'number' && !today.followers) today.followers = String(followers);
+  await days.save(DAY_COLUMNS.bluesky);
+
+  interface Entry {
+    post: { uri: string; author: { handle: string }; record: { text?: string; createdAt?: string }; likeCount?: number; replyCount?: number; repostCount?: number; quoteCount?: number };
+    reason?: unknown;
+  }
+  const rows: Row[] = [];
+  let cursor: string | undefined;
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const answer = await readPublic(fetchImpl, 'Bluesky statistics', 'app.bsky.feed.getAuthorFeed', { actor, filter: 'posts_no_replies', limit: '100', ...(cursor && { cursor }) });
+    for (const { post, reason } of (answer.feed ?? []) as Entry[]) {
+      if (reason || !post.record.createdAt) continue;
+      rows.push({ date: post.record.createdAt, url: `https://bsky.app/profile/${post.author.handle}/post/${post.uri.split('/').at(-1)}`, type: 'post', text: firstLine(post.record.text), likes: String(post.likeCount ?? 0), replies: String(post.replyCount ?? 0), reposts: String(post.repostCount ?? 0), quotes: String(post.quoteCount ?? 0), updated: ymd(now) });
+    }
+    cursor = typeof answer.cursor === 'string' ? answer.cursor : undefined;
+    if (!cursor) break;
+  }
+  await writeStats(statsFile(root, channel, 'posts'), POST_COLUMNS.bluesky, rows.sort(byDate));
 }
 
 export async function collectInstagram(root: string, channel: string, credentials: Credentials, fetchImpl: typeof fetch, now: Date, batch = BATCH): Promise<number> {
@@ -448,6 +478,7 @@ interface Job {
 const JOBS: Partial<Record<Platform, Record<string, Job>>> = {
   website: { statistics: { every: 'day', run: (...args) => collectUmami(...args) } },
   facebook: { statistics: { every: 'day', run: collectFacebook }, tags: { every: 'day', run: (root, channel, credentials, fetchImpl) => collectTags('facebook', root, channel, credentials, fetchImpl) }, audience: { every: 'day', run: collectFacebookAudience } },
+  bluesky: { statistics: { every: 'day', run: collectBluesky } },
   threads: { statistics: { every: 'day', run: collectThreads }, audience: { every: 'day', run: collectThreadsAudience } },
   instagram: { statistics: { every: 'day', run: collectInstagram }, online: { every: 'day', run: collectOnline }, tags: { every: 'day', run: (root, channel, credentials, fetchImpl) => collectTags('instagram', root, channel, credentials, fetchImpl) }, stories: { every: STORY_MS, run: collectStories }, audience: { every: 'day', run: collectAudience } }
 };

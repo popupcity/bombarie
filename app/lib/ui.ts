@@ -91,6 +91,7 @@ const COLOURS: Record<Platform, Colour[]> = {
   linkedin: shades(['fill-chart-linkedin', 'stroke-chart-linkedin'], ['fill-chart-linkedin-light', 'stroke-chart-linkedin-light']),
   substack: shades(['fill-chart-substack', 'stroke-chart-substack'], ['fill-chart-substack-light', 'stroke-chart-substack-light']),
   threads: shades(['fill-ink', 'stroke-ink'], ['fill-ink-faint', 'stroke-ink-faint']),
+  bluesky: shades(['fill-chart-bluesky', 'stroke-chart-bluesky'], ['fill-chart-bluesky-light', 'stroke-chart-bluesky-light']),
   x: shades(['fill-ink', 'stroke-ink']),
   website: shades(['fill-ink-soft', 'stroke-ink-soft'])
 };

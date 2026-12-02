@@ -16,8 +16,8 @@ export interface Point {
   value: number;
 }
 
-const repliesColumn = (platform: Platform): string => (platform === 'threads' ? 'replies' : 'comments');
-const PASSED_ON: Partial<Record<Platform, string[]>> = { instagram: ['shares', 'saved'], facebook: ['shares'], threads: ['shares', 'reposts', 'quotes'] };
+const repliesColumn = (platform: Platform): string => (platform === 'threads' || platform === 'bluesky' ? 'replies' : 'comments');
+const PASSED_ON: Partial<Record<Platform, string[]>> = { instagram: ['shares', 'saved'], facebook: ['shares'], threads: ['shares', 'reposts', 'quotes'], bluesky: ['reposts', 'quotes'] };
 export const passedIn = (row: Row, platform: Platform): number | undefined => {
   const columns = PASSED_ON[platform] ?? [];
   return columns.some((column) => row[column]) ? columns.reduce((total, column) => total + Number(row[column] || 0), 0) : undefined;
@@ -167,6 +167,7 @@ const SOURCES: { label: string; platform: Platform; match: RegExp }[] = [
   { label: 'Facebook', platform: 'facebook', match: /(^|\.)(facebook\.com|fb\.me|facebook\.katana)$/ },
   { label: 'Threads', platform: 'threads', match: /(^|\.)threads\.(com|net)$/ },
   { label: 'LinkedIn', platform: 'linkedin', match: /(^|\.)(linkedin\.com|lnkd\.in|linkedin\.android)$/ },
+  { label: 'Bluesky', platform: 'bluesky', match: /(^|\.)bsky\.(app|social)$/ },
   { label: 'X', platform: 'x', match: /^(t\.co|((www|mobile)\.)?(x|twitter)\.com|com\.twitter\.android)$/ },
   { label: 'Substack', platform: 'substack', match: /(^|\.)substack(\.com)?$/ }
 ];

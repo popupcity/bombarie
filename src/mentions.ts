@@ -5,6 +5,7 @@ export interface Entity {
   slug: string;
   linkedin?: string;
   instagram?: string;
+  bluesky?: string;
 }
 
 export type Entities = Map<string, Entity>;
@@ -20,6 +21,7 @@ export function expandWikilinks(body: string, platform: Platform, entities: Enti
     const entity = entities.get(entityKey(raw));
     if (!entity) throw new Error(`unknown entity [[${raw.trim()}]]; create entities/${raw.trim()}.md`);
     if ((platform === 'instagram' || platform === 'threads') && entity.instagram) return `@${entity.instagram}`;
+    if (platform === 'bluesky' && entity.bluesky) return `@${entity.bluesky}`;
     if (platform === 'linkedin' && entity.linkedin) mentions[entity.name] = entity.linkedin;
     return entity.name;
   });

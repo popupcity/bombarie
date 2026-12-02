@@ -4,6 +4,8 @@ import Text from '@popupcity/ui/src/components/Text.astro';
 import Button from '@popupcity/ui/src/components/Button.astro';
 import Icon from '@popupcity/ui/src/components/Icon.astro';
 import DialogShell from './DialogShell.astro';
+import PlatformMark from './PlatformMark.astro';
+import type { Platform } from '../../src/types.ts';
 import { brandName } from '../lib/ui.ts';
 
 interface Props {
@@ -11,11 +13,12 @@ interface Props {
   title: string;
   variant: string;
   platform: string;
+  mark: Platform;
   remote: boolean;
   url?: string | undefined;
   last: boolean;
 }
-const { id, title, variant, platform, remote, url, last } = Astro.props;
+const { id, title, variant, platform, mark, remote, url, last } = Astro.props;
 const here = last ? `Deletes the post and its images from ${brandName}.` : `Deletes this variant from ${brandName}. The images stay.`;
 const options = remote
   ? [
@@ -52,7 +55,7 @@ const row = 'flex cursor-pointer items-start gap-3 rounded-lg p-3 ring-1 ring-li
       }
     </div>
     <div class="flex items-center justify-end gap-3">
-      {url && <Button href={url} target="_blank" rel="noopener" variant="outline" class="mr-auto gap-2">Open on {platform}<Icon name="arrow-square-out" /></Button>}
+      {url && <Button href={url} target="_blank" rel="noopener" variant="outline" class="mr-auto gap-2" aria-label={`Open on ${platform}`} title={`Open on ${platform}`}><PlatformMark platform={mark} class="size-5" />Open<Icon name="arrow-square-out" /></Button>}
       <Button type="submit" variant="outline" formmethod="dialog" autofocus>Cancel</Button>
       <Button type="submit" tone="bad">Delete</Button>
     </div>

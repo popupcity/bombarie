@@ -2,6 +2,7 @@ import { storeAvatar } from './avatars.ts';
 import { linkedin } from './linkedin.ts';
 import { facebook } from './facebook.ts';
 import { instagram } from './instagram.ts';
+import { bluesky } from './bluesky.ts';
 import { threads } from './threads.ts';
 import { setChannelField } from './channels.ts';
 import { writeToken } from './secrets.ts';
@@ -63,8 +64,8 @@ export async function fetchProfile(
 
 export function connectProblem(channel: Channel | undefined): string | null {
   if (!channel) return 'unknown channel';
-  if (channel.platform === 'instagram' || channel.platform === 'facebook' || channel.platform === 'threads') return null;
-  if (channel.platform !== 'linkedin') return 'only LinkedIn, Instagram, Facebook and Threads can be connected so far';
+  if (channel.platform === 'instagram' || channel.platform === 'facebook' || channel.platform === 'threads' || channel.platform === 'bluesky') return null;
+  if (channel.platform !== 'linkedin') return 'only LinkedIn, Instagram, Facebook, Threads and Bluesky can be connected so far';
   if (channel.kind === 'organization') return 'posting as an organization needs the Community Management API, connect a person channel';
   return null;
 }
@@ -232,7 +233,7 @@ export async function finishFacebook(args: MetaArgs): Promise<FacebookConnected>
   return { pageName: page.name, ...(expiresAt && { expiresAt }), avatar };
 }
 
-export const providers = { linkedin, instagram, facebook, threads };
+export const providers = { linkedin, instagram, facebook, threads, bluesky };
 
 export const isAutomatic = (platform: Platform): boolean => platform in providers;
 
