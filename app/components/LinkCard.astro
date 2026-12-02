@@ -1,0 +1,17 @@
+---
+interface Props {
+  link?: string | undefined;
+  class?: string;
+}
+const { link, class: className } = Astro.props;
+const domain = link ? link.replace(/^https?:\/\//, '').split('/')[0] : '';
+---
+
+<div data-card hidden={!link} class:list={['flex flex-col overflow-hidden rounded-lg bg-track', className]}>
+  <img data-card-image hidden alt="" class="block aspect-video w-full object-cover" />
+  <div class="flex flex-col gap-1 p-3">
+    <span data-card-site class="truncate text-xs text-ink-soft">{domain}</span>
+    <span data-card-title class="text-sm font-semibold break-words empty:hidden"></span>
+    <span data-card-description class="line-clamp-2 text-xs text-ink-soft empty:hidden"></span>
+  </div>
+</div>

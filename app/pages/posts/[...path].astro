@@ -18,6 +18,7 @@ import TitleField from '../../components/TitleField.astro';
 import Shell from '../../layouts/Shell.astro';
 import Button from '@popupcity/ui/src/components/Button.astro';
 import Input from '@popupcity/ui/src/components/Input.astro';
+import LinkCard from '../../components/LinkCard.astro';
 import Icon from '@popupcity/ui/src/components/Icon.astro';
 import ManualDialog from '../../components/ManualDialog.astro';
 import DeleteDialog from '../../components/DeleteDialog.astro';
@@ -43,7 +44,7 @@ import { telegramOf } from '../../lib/telegram.ts';
 import { content, deleteFromPlatform, loadConnections, markPosted, setStoryLink, outcomeWording, postRepliesNow, root, setFlash, startPostNow, states, takeFlash, unmarkPosted } from '../../lib/data.ts';
 import { forgetOutcome, lastOutcome } from '../../../src/progress.ts';
 import { isAutomatic } from '../../../src/connect.ts';
-import { jsonForScript, plannedText, quiet, MENU, MENU_ITEM, CARET, SEGMENT, SEGMENTS, byWhom, PANEL, BOX, BOX_MEDIA, BOX_STRIP, BOX_TEXT, FIELD } from '../../lib/ui.ts';
+import { jsonForScript, plannedText, quiet, MENU, MENU_ITEM, CARET, SEGMENT, SEGMENTS, byWhom, PANEL, BOX, BANDS, BAND, BOX_MEDIA, BOX_STRIP, BOX_TEXT, FIELD } from '../../lib/ui.ts';
 import { variantOptions } from '../../lib/variants.ts';
 import ActionPanel from '../../components/ActionPanel.astro';
 import ActionRow from '../../components/ActionRow.astro';
@@ -264,19 +265,19 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
             <div class="flex flex-col gap-8">
               <div class="flex flex-col gap-2">
                 {threaded && <Text variant="small" class="text-ink-soft">Post</Text>}
-              <div data-box class:list={[BOX, 'relative']}>
-                <div class="relative has-[>textarea[hidden]]:hidden">
+              <div data-box class:list={[BANDS, 'relative']}>
+                <div class:list={[BAND, 'relative has-[>textarea[hidden]]:hidden']}>
                   <textarea id="body" rows="1" hidden={variant.type === 'story' && !(fields.ok && fields.manual)} placeholder="Write your post. Type @ to mention." class:list={[BOX_TEXT, 'min-h-32 text-lg', copyText && 'pr-8']}>{shown}</textarea>
                 </div>
                 {
                   linkable && (
-                    <div class="flex items-center gap-1">
-                      <Icon name="link-simple" class="text-xl text-ink-soft" />
-                      <Input id="link" type="url" label="Link" value={fields.ok ? fields.link : ''} placeholder="Link, shown as a card under the text" bare {...quiet} />
+                    <div class:list={[BAND, 'flex flex-col gap-3']}>
+                      <Input id="link" type="url" label="Link" value={fields.ok ? fields.link : ''} placeholder="Link, shown as a card" {...quiet} />
+                      <LinkCard link={fields.ok ? fields.link : ''} />
                     </div>
                   )
                 }
-                <div id="images" data-box-media class={BOX_STRIP}>
+                <div id="images" data-box-media class:list={[BOX_STRIP, BAND]}>
                   <ul id="image-list" class="contents"></ul>
                   <template id="image-tile"><ImageTile arrows /></template>
                   <Dropzone inputId="image-input" accept={accept} title={pdfOk || videoOk ? 'Add media' : 'Add images'} class="size-32 sm:size-40" />

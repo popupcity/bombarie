@@ -156,6 +156,8 @@ export const BY_PHOTO = 'size-8 rounded-lg';
 
 export const FIELD = 'rounded-lg bg-surface p-4 md:p-6 leading-7 ring-1 ring-line ring-inset focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink';
 export const BOX = 'flex cursor-text flex-col gap-8 rounded-lg bg-surface p-4 md:p-6 ring-1 ring-line ring-inset has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-0 has-[textarea:focus-visible]:outline-ink';
+export const BANDS = 'flex cursor-text flex-col divide-y divide-line rounded-lg bg-surface ring-1 ring-line ring-inset has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-0 has-[textarea:focus-visible]:outline-ink';
+export const BAND = 'p-4 md:p-6';
 export const BOX_TEXT = 'block w-full resize-none field-sizing-content bg-transparent leading-7 outline-none';
 export const BOX_STRIP = 'group/media relative flex cursor-text flex-wrap items-start gap-3';
 export const BOX_MEDIA = 'group/media relative grid cursor-text grid-cols-3 items-start gap-3 sm:grid-cols-5 not-has-[li]:flex not-has-[li]:flex-wrap';

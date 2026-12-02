@@ -113,29 +113,28 @@ function init(root: HTMLElement) {
 
   let cardAsked = 0;
   async function showCard() {
-    const card = document.getElementById('preview-link');
-    if (!card || !link) return;
+    const cards = [...document.querySelectorAll<HTMLElement>('[data-card]')];
+    if (cards.length === 0 || !link) return;
     const address = link.value.trim();
     const valid = /^https?:\/\/\S+$/.test(address);
-    card.hidden = !valid;
-    if (!valid) return;
-    const text = (id: string, value: string) => void (document.getElementById(id)!.textContent = value);
-    const image = document.getElementById('preview-link-image') as HTMLImageElement;
-    text('preview-link-site', new URL(address).hostname);
-    text('preview-link-title', '');
-    text('preview-link-description', '');
-    image.hidden = true;
+    const fill = (found: { title?: string; site?: string; description?: string; imageUrl?: string }, host: string) => {
+      for (const card of cards) {
+        card.hidden = !valid;
+        card.querySelector('[data-card-site]')!.textContent = found.site ?? host;
+        card.querySelector('[data-card-title]')!.textContent = found.title ?? '';
+        card.querySelector('[data-card-description]')!.textContent = found.description ?? '';
+        const image = card.querySelector<HTMLImageElement>('[data-card-image]')!;
+        image.hidden = !found.imageUrl;
+        if (found.imageUrl) image.src = found.imageUrl;
+      }
+    };
+    if (!valid) return fill({}, '');
+    const host = new URL(address).hostname;
+    fill({}, host);
     const asked = ++cardAsked;
     const response = await fetch('/api/link-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: address }) }).catch(() => null);
     if (!response?.ok || asked !== cardAsked) return;
-    const found = (await response.json()) as { title?: string; site?: string; description?: string; imageUrl?: string };
-    text('preview-link-site', found.site ?? new URL(address).hostname);
-    text('preview-link-title', found.title ?? '');
-    text('preview-link-description', found.description ?? '');
-    if (found.imageUrl) {
-      image.src = found.imageUrl;
-      image.hidden = false;
-    }
+    fill((await response.json()) as { title?: string; site?: string; description?: string; imageUrl?: string }, host);
   }
 
   function renderPreview(result: Preview) {
