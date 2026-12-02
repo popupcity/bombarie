@@ -1,6 +1,7 @@
 import sharp from 'sharp';
 import { storeAvatar } from './avatars.ts';
 import { setChannelField } from './channels.ts';
+import { fetchPreview } from './link-preview.ts';
 import { graphemeCount } from './preview.ts';
 import { writeToken } from './secrets.ts';
 import { ProviderError, isDocument, isVideo } from './types.ts';
@@ -140,7 +141,11 @@ async function picture(bytesIn: Uint8Array, path: string): Promise<{ bytes: Uint
 }
 
 async function upload(context: SendContext, session: Session, path: string): Promise<unknown> {
-  const made = await picture(await context.readMedia(path), path);
+  return uploadBytes(context, session, await context.readMedia(path), path);
+}
+
+async function uploadBytes(context: SendContext, session: Session, bytes: Uint8Array, path: string): Promise<unknown> {
+  const made = await picture(bytes, path);
   const data = await xrpc(context, 'Bluesky picture upload', 'com.atproto.repo.uploadBlob', { token: session.jwt, bytes: made.bytes, type: made.type });
   if (!data.blob) throw new ProviderError('Bluesky accepted the picture but returned no reference', 'invalid');
   return data.blob;
@@ -215,7 +220,16 @@ export const bluesky: Provider = {
       for (const path of post.images) images.push({ alt: '', image: await upload(context, session, path) });
       record.embed = { $type: 'app.bsky.embed.images', images };
     } else if (post.link) {
-      record.embed = { $type: 'app.bsky.embed.external', external: { uri: post.link, title: post.title ?? post.link, description: '' } };
+      const found = await fetchPreview(post.link, { fetch: context.fetch });
+      const external: Record<string, unknown> = { uri: post.link, title: found?.title ?? post.title ?? post.link, description: found?.description ?? '' };
+      if (found?.image) {
+        try {
+          external.thumb = await uploadBytes(context, session, found.image.bytes, `link.${found.image.ext}`);
+        } catch {
+          delete external.thumb;
+        }
+      }
+      record.embed = { $type: 'app.bsky.embed.external', external };
     }
     context.progress?.('Posting to Bluesky…');
     const made = await create(context, session, record, 'post');

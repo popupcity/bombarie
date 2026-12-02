@@ -126,6 +126,16 @@ const actions = platform === 'substack' && type !== 'note' ? [] : (ACTIONS[platf
       <ul id="preview-images" class={feedImages} hidden={images.length === 0}>
         {images.map((name) => <li><img data-photo src={picture(name)} alt="" class="transition-opacity block h-auto w-full object-cover" /></li>)}
       </ul>
+      {(platform === 'facebook' || platform === 'threads' || platform === 'bluesky') && type !== 'story' && (
+        <div id="preview-link" hidden={!link} class="flex flex-col overflow-hidden rounded-lg bg-track">
+          <img id="preview-link-image" hidden alt="" class="block aspect-video w-full object-cover" />
+          <div class="flex flex-col gap-1 p-3">
+            <span id="preview-link-site" class="truncate text-xs text-ink-soft">{domain}</span>
+            <span id="preview-link-title" class="text-sm font-semibold break-words empty:hidden"></span>
+            <span id="preview-link-description" class="line-clamp-2 text-xs text-ink-soft empty:hidden"></span>
+          </div>
+        </div>
+      )}
       <footer class="flex items-center justify-between border-t border-line pt-3">
         {actions.map(([icon, label]) => <span class={action}><Icon name={icon} class="text-lg" /><span class="hidden @xs:inline">{label}</span></span>)}
       </footer>

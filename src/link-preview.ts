@@ -4,6 +4,8 @@ import { isIP } from 'node:net';
 export interface LinkPreview {
   title?: string;
   site?: string;
+  description?: string;
+  imageUrl?: string;
   image?: { bytes: Uint8Array; ext: 'jpg' | 'png' | 'webp' };
 }
 
@@ -89,7 +91,7 @@ const decode = (text: string): string =>
     .replace(/\s+/g, ' ')
     .trim();
 
-export function readMeta(html: string): { title?: string; site?: string; image?: string } {
+export function readMeta(html: string): { title?: string; site?: string; description?: string; image?: string } {
   const meta = new Map<string, string>();
   for (const tag of html.match(/<meta\s[^>]*>/gi) ?? []) {
     const key = /(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(tag)?.[1]?.toLowerCase();
@@ -100,8 +102,9 @@ export function readMeta(html: string): { title?: string; site?: string; image?:
   const heading = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1];
   const title = meta.get('og:title') || meta.get('twitter:title') || (heading ? decode(heading) : '');
   const site = meta.get('og:site_name') || '';
+  const description = meta.get('og:description') || meta.get('twitter:description') || meta.get('description') || '';
   const image = meta.get('og:image') || meta.get('twitter:image') || '';
-  return { ...(title && { title }), ...(site && { site }), ...(image && { image }) };
+  return { ...(title && { title }), ...(site && { site }), ...(description && { description }), ...(image && { image }) };
 }
 
 export async function fetchPreview(link: string, given: PreviewDeps = {}): Promise<LinkPreview | null> {
@@ -111,9 +114,11 @@ export async function fetchPreview(link: string, given: PreviewDeps = {}): Promi
     if (!page) return null;
     const meta = readMeta(new TextDecoder().decode(page.bytes));
     let image: LinkPreview['image'];
+    let imageUrl: string | undefined;
     if (meta.image) {
       try {
-        const found = await get(new URL(meta.image, page.url), 'image/*', MAX_IMAGE, deps);
+        imageUrl = new URL(meta.image, page.url).href;
+        const found = await get(new URL(imageUrl), 'image/*', MAX_IMAGE, deps);
         const ext = found ? IMAGE_TYPES[(found.response.headers.get('content-type') ?? '').split(';')[0]?.trim() ?? ''] : undefined;
         if (found && ext && found.bytes.length > 0 && found.bytes.length < MAX_IMAGE) image = { bytes: found.bytes, ext };
       } catch {
@@ -121,7 +126,7 @@ export async function fetchPreview(link: string, given: PreviewDeps = {}): Promi
       }
     }
     if (!meta.title && !image) return null;
-    return { ...(meta.title && { title: meta.title }), ...(meta.site && { site: meta.site }), ...(image && { image }) };
+    return { ...(meta.title && { title: meta.title }), ...(meta.site && { site: meta.site }), ...(meta.description && { description: meta.description }), ...(imageUrl && { imageUrl }), ...(image && { image }) };
   } catch {
     return null;
   }

@@ -51,7 +51,7 @@ export function parsePost({ id, folder, text, channel, type, platform, entities 
     if (!existsSync(join(folder, image))) throw new Error(`image "${image}" not found`);
   }
 
-  if (data.link !== undefined && typeof data.link !== 'string') throw new Error('link must be a string');
+  if (data.link !== undefined && (typeof data.link !== 'string' || !/^https?:\/\/\S+$/.test(data.link))) throw new Error('link must be an address starting with http:// or https://');
   if (data.title !== undefined && typeof data.title !== 'string') throw new Error('title must be text');
 
   const forbidden = FORBIDDEN_BODY.find((token) => body.includes(token));

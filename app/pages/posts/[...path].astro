@@ -17,6 +17,7 @@ import ChannelAvatar from '../../components/ChannelAvatar.astro';
 import TitleField from '../../components/TitleField.astro';
 import Shell from '../../layouts/Shell.astro';
 import Button from '@popupcity/ui/src/components/Button.astro';
+import Input from '@popupcity/ui/src/components/Input.astro';
 import Icon from '@popupcity/ui/src/components/Icon.astro';
 import ManualDialog from '../../components/ManualDialog.astro';
 import DeleteDialog from '../../components/DeleteDialog.astro';
@@ -42,7 +43,7 @@ import { telegramOf } from '../../lib/telegram.ts';
 import { content, deleteFromPlatform, loadConnections, markPosted, setStoryLink, outcomeWording, postRepliesNow, root, setFlash, startPostNow, states, takeFlash, unmarkPosted } from '../../lib/data.ts';
 import { forgetOutcome, lastOutcome } from '../../../src/progress.ts';
 import { isAutomatic } from '../../../src/connect.ts';
-import { jsonForScript, plannedText, MENU, MENU_ITEM, CARET, SEGMENT, SEGMENTS, byWhom, PANEL, BOX, BOX_MEDIA, BOX_STRIP, BOX_TEXT, FIELD } from '../../lib/ui.ts';
+import { jsonForScript, plannedText, quiet, MENU, MENU_ITEM, CARET, SEGMENT, SEGMENTS, byWhom, PANEL, BOX, BOX_MEDIA, BOX_STRIP, BOX_TEXT, FIELD } from '../../lib/ui.ts';
 import { variantOptions } from '../../lib/variants.ts';
 import ActionPanel from '../../components/ActionPanel.astro';
 import ActionRow from '../../components/ActionRow.astro';
@@ -155,6 +156,7 @@ const accept = [IMAGES, pdfOk && 'application/pdf', videoOk && 'video/mp4'].filt
 const threaded = (variant.platform === 'threads' || variant.platform === 'linkedin' || variant.platform === 'bluesky') && variant.type !== 'story';
 const compose = variant.platform === 'substack' && variant.type === 'note' ? 'https://substack.com/notes' : COMPOSE_URL[variant.platform];
 const forcedManual = !isAutomatic(variant.platform);
+const linkable = (variant.platform === 'facebook' || variant.platform === 'threads' || variant.platform === 'bluesky') && variant.type !== 'story';
 const copyText = manualNow && variant.type !== 'story';
 const shown = toEdit(fields.body, new Map(Object.entries(campaign.entities)));
 const instant = fields.ok && !planned && recorded === null && postsNow({ manual: manualNow, connected: !connections[variant.channel], date: fields.date, now: new Date() });
@@ -266,6 +268,14 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                 <div class="relative has-[>textarea[hidden]]:hidden">
                   <textarea id="body" rows="1" hidden={variant.type === 'story' && !(fields.ok && fields.manual)} placeholder="Write your post. Type @ to mention." class:list={[BOX_TEXT, 'min-h-32 text-lg', copyText && 'pr-8']}>{shown}</textarea>
                 </div>
+                {
+                  linkable && (
+                    <div class="flex items-center gap-1">
+                      <Icon name="link-simple" class="text-xl text-ink-soft" />
+                      <Input id="link" type="url" label="Link" value={fields.ok ? fields.link : ''} placeholder="Link, shown as a card under the text" bare {...quiet} />
+                    </div>
+                  )
+                }
                 <div id="images" data-box-media class={BOX_STRIP}>
                   <ul id="image-list" class="contents"></ul>
                   <template id="image-tile"><ImageTile arrows /></template>

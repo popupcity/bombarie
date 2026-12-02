@@ -1,6 +1,6 @@
 import { paintSave } from './saved.ts';
 import { icons } from '@popupcity/ui/src/components/icons.ts';
-import { readFields, statusOfRaw, withBody, withDate, withImages, withManual, withStatus, withTitle } from '../../src/frontmatter.ts';
+import { readFields, statusOfRaw, withBody, withDate, withImages, withLink, withManual, withStatus, withTitle } from '../../src/frontmatter.ts';
 import type { Fields } from '../../src/frontmatter.ts';
 import { fromEdit, toEdit } from '../../src/mentions.ts';
 import type { Entities, Entity } from '../../src/mentions.ts';
@@ -57,6 +57,7 @@ function init(root: HTMLElement) {
   let offered: string | null = null;
   let leaving = false;
 
+  const link = document.getElementById('link') as HTMLInputElement | null;
   const [body, source, date, manual, title] = ['body', 'source', 'date', 'manual', 'title'].map((id) => $(id)) as [
     HTMLTextAreaElement,
     HTMLTextAreaElement,
@@ -109,6 +110,33 @@ function init(root: HTMLElement) {
       const look = segmentLook(platform, segment.kind);
       return h('span', { class: look.class, 'data-tone': look.tone, title: segment.kind === 'plain' ? 'posted as plain text' : undefined }, segment.text);
     });
+
+  let cardAsked = 0;
+  async function showCard() {
+    const card = document.getElementById('preview-link');
+    if (!card || !link) return;
+    const address = link.value.trim();
+    const valid = /^https?:\/\/\S+$/.test(address);
+    card.hidden = !valid;
+    if (!valid) return;
+    const text = (id: string, value: string) => void (document.getElementById(id)!.textContent = value);
+    const image = document.getElementById('preview-link-image') as HTMLImageElement;
+    text('preview-link-site', new URL(address).hostname);
+    text('preview-link-title', '');
+    text('preview-link-description', '');
+    image.hidden = true;
+    const asked = ++cardAsked;
+    const response = await fetch('/api/link-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: address }) }).catch(() => null);
+    if (!response?.ok || asked !== cardAsked) return;
+    const found = (await response.json()) as { title?: string; site?: string; description?: string; imageUrl?: string };
+    text('preview-link-site', found.site ?? new URL(address).hostname);
+    text('preview-link-title', found.title ?? '');
+    text('preview-link-description', found.description ?? '');
+    if (found.imageUrl) {
+      image.src = found.imageUrl;
+      image.hidden = false;
+    }
+  }
 
   function renderPreview(result: Preview) {
     document.getElementById('preview-text')?.replaceChildren(...spans(result.segments));
@@ -492,6 +520,10 @@ function init(root: HTMLElement) {
     date.value = fields.date;
     title.value = fields.title || title.dataset.fallback || '';
     manual.checked = fields.manual;
+    if (link && link.value !== fields.link) {
+      link.value = fields.link;
+      void showCard();
+    }
     const stateLabel = document.getElementById('state-label');
     if (stateLabel && statusButton && plan.dataset.recorded === undefined) {
       stateLabel.textContent = fields.status === 'planned' ? 'Planned' : 'Draft';
@@ -947,6 +979,9 @@ function init(root: HTMLElement) {
     }, 300);
   });
   date.addEventListener('input', () => edit(withDate(raw, date.value)));
+  link?.addEventListener('input', () => readFields(raw).ok && edit(withLink(raw, link.value)));
+  link?.addEventListener('change', () => void showCard());
+  void showCard();
   manual.addEventListener('input', () => edit(withManual(raw, manual.checked)));
   for (const option of document.querySelectorAll<HTMLElement>('[data-mode]')) {
     option.addEventListener('click', () => {

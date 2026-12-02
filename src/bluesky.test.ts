@@ -114,13 +114,28 @@ test('a picture over the limit is shrunk before it is uploaded', async () => {
 
 test('a link without pictures becomes a link card, and a reply later finds the ids it needs', async () => {
   const { calls, context, fetchImpl } = setup();
-  await bluesky.send(post({ link: 'https://popupcity.net/a', title: 'A title' }), channel, credentials, context);
-  assert.deepEqual(calls.find((call) => call.name === 'com.atproto.repo.createRecord')!.body.record.embed, { $type: 'app.bsky.embed.external', external: { uri: 'https://popupcity.net/a', title: 'A title', description: '' } });
+  await bluesky.send(post({ link: 'https://93.184.216.34/a', title: 'A title' }), channel, credentials, context);
+  assert.deepEqual(calls.find((call) => call.name === 'com.atproto.repo.createRecord')!.body.record.embed, { $type: 'app.bsky.embed.external', external: { uri: 'https://93.184.216.34/a', title: 'A title', description: '' } });
   calls.length = 0;
   const result = await bluesky.reply!({ remoteId: 'at://did:plc:pop/app.bsky.feed.post/r1', texts: ['later'], offset: 1, last: 'at://did:plc:pop/app.bsky.feed.post/r2' }, channel, credentials, fetchImpl);
   assert.equal(result.sent, 1);
   const made = calls.find((call) => call.name === 'com.atproto.repo.createRecord')!.body.record;
   assert.deepEqual(made.reply, { root: { uri: 'at://did:plc:pop/app.bsky.feed.post/r1', cid: 'cid-r1' }, parent: { uri: 'at://did:plc:pop/app.bsky.feed.post/r2', cid: 'cid-r2' } });
+});
+
+test('a link card takes the title, the description and the picture of the page it points to', async () => {
+  const { calls, context } = setup();
+  const inner = context.fetch;
+  const picture = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#336699' } }).jpeg().toBuffer();
+  context.fetch = (async (url: string, init?: RequestInit) => {
+    if (String(url) === 'https://93.184.216.34/a') return new Response('<meta property="og:title" content="The page"><meta property="og:description" content="About it"><meta property="og:image" content="/p.jpg">', { headers: { 'content-type': 'text/html' } });
+    if (String(url) === 'https://93.184.216.34/p.jpg') return new Response(picture, { headers: { 'content-type': 'image/jpeg' } });
+    return inner(url, init);
+  }) as typeof fetch;
+  await bluesky.send(post({ link: 'https://93.184.216.34/a', title: 'A title' }), channel, credentials, context);
+  const external = calls.find((call) => call.name === 'com.atproto.repo.createRecord')!.body.record.embed.external;
+  assert.deepEqual([external.title, external.description, external.thumb.$type], ['The page', 'About it', 'blob']);
+  assert.equal(calls.filter((call) => call.name === 'com.atproto.repo.uploadBlob').length, 1);
 });
 
 test('a failing reply stops the thread and says which one', async () => {

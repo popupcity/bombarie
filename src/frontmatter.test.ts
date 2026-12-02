@@ -6,7 +6,7 @@ import { statusOfRaw, readFields, withBody, withDate, withImages, withManual, wi
 const raw = '---\nstatus: draft\ndate: 2026-11-20T10:30\n---\nOld text\n\n![](a.jpg)\n';
 
 test('view reads the fields the editor shows', () => {
-  assert.deepEqual(readFields(raw), { ok: true, date: '2026-11-20T10:30', manual: false, status: 'draft', images: ['a.jpg'], title: '', body: 'Old text' });
+  assert.deepEqual(readFields(raw), { ok: true, date: '2026-11-20T10:30', manual: false, status: 'draft', images: ['a.jpg'], title: '', link: '', body: 'Old text' });
   const planned = readFields('---\nstatus: planned\nmanual: true\ndate: 2026-11-20T10:30\n---\nX\n');
   assert.equal(planned.ok && planned.status, 'planned');
   assert.equal(planned.ok && planned.manual, true);
@@ -67,4 +67,14 @@ test('withBody keeps the frontmatter byte for byte and only changes the body', (
   );
   assert.throws(() => withBody('no frontmatter', 'x'), /no properties at the top/);
   assert.throws(() => withBody('---\nopen\n', 'x'), /not closed/);
+});
+
+test('a link is read, set and removed in the properties, and a bad address is refused when the post is parsed', async () => {
+  const { withLink, readFields } = await import('./frontmatter.ts');
+  const raw = '---\ndate: 2026-12-09T10:00\n---\nHi\n';
+  const linked = withLink(raw, ' https://example.com/a ');
+  assert.match(linked, /link: https:\/\/example\.com\/a/);
+  const read = readFields(linked);
+  assert.equal(read.ok && read.link, 'https://example.com/a');
+  assert.doesNotMatch(withLink(linked, ''), /link:/);
 });

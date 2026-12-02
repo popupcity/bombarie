@@ -40,3 +40,9 @@ test('a redirect to a private address is refused', async () => {
   const fetchImpl = (async () => new Response(null, { status: 302, headers: { location: 'http://169.254.169.254/latest' } })) as unknown as typeof fetch;
   assert.equal(await fetchPreview('https://example.com/', { fetch: fetchImpl, lookup: async () => ['93.184.216.34'] }), null);
 });
+
+test('the description comes from og:description, then twitter, then the plain description', () => {
+  assert.equal(readMeta('<meta property="og:description" content="One"><meta name="description" content="Two">').description, 'One');
+  assert.equal(readMeta('<meta name="description" content="Two">').description, 'Two');
+  assert.equal(readMeta('<title>x</title>').description, undefined);
+});
