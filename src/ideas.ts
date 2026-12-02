@@ -15,7 +15,6 @@ export interface Idea {
   text: string;
   link?: string;
   linkTitle?: string;
-  linkSite?: string;
   linkImage?: string;
   status: IdeaStatus;
   by?: string;
@@ -54,7 +53,6 @@ function parseIdea(folder: string, raw: string): Idea {
     images: splitMedia(body).images,
     ...(typeof fields.link === 'string' && fields.link !== '' && { link: fields.link }),
     ...(typeof fields.linkTitle === 'string' && fields.linkTitle !== '' && { linkTitle: fields.linkTitle }),
-    ...(typeof fields.linkSite === 'string' && fields.linkSite !== '' && { linkSite: fields.linkSite }),
     ...(typeof fields.linkImage === 'string' && fields.linkImage !== '' && { linkImage: fields.linkImage }),
     ...(typeof fields.post === 'string' && fields.post !== '' && { post: fields.post })
   };
@@ -147,7 +145,7 @@ export async function attachPreview(root: string, store: ContentStore, folder: s
   }
   if (idea.linkImage && idea.linkImage !== image) await store.removeFile(`ideas/${folder}/${idea.linkImage}`).catch(() => undefined);
   const named = preview?.title && idea.link && idea.title === domainOf(idea.link) ? { title: preview.title } : {};
-  await change(root, store, folder, (raw) => setFrontmatter(raw, { linkTitle: preview?.title, linkSite: preview?.site, linkImage: image, ...named }));
+  await change(root, store, folder, (raw) => setFrontmatter(raw, { linkTitle: preview?.title, linkImage: image, ...named }));
 }
 
 export async function deleteIdea(root: string, store: ContentStore, folder: string): Promise<void> {

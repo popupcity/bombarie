@@ -1,13 +1,11 @@
 ---
 import Alert from '@popupcity/ui/src/components/Alert.astro';
 import Button from '@popupcity/ui/src/components/Button.astro';
-import Card from '@popupcity/ui/src/components/Card.astro';
-import Text from '@popupcity/ui/src/components/Text.astro';
 import Heading from '@popupcity/ui/src/components/Heading.astro';
 import Icon from '@popupcity/ui/src/components/Icon.astro';
 import Input from '@popupcity/ui/src/components/Input.astro';
 import { createPost } from '../../../src/campaign.ts';
-import { attachPreview, cleanLink, deleteIdea, domainOf, ideaTitle, readIdea, removeIdeaImage, saveIdea, setIdeaStatus } from '../../../src/ideas.ts';
+import { attachPreview, cleanLink, deleteIdea, ideaTitle, readIdea, removeIdeaImage, saveIdea, setIdeaStatus } from '../../../src/ideas.ts';
 import { sentence } from '../../../src/text.ts';
 import Chip from '../../components/Chip.astro';
 import ImageTile from '../../components/ImageTile.astro';
@@ -19,6 +17,7 @@ import ValueButton from '../../components/ValueButton.astro';
 import NewPostMenu from '../../components/NewPostMenu.astro';
 import ConfirmDialog from '../../components/ConfirmDialog.astro';
 import Field from '../../components/Field.astro';
+import LinkCard from '../../components/LinkCard.astro';
 import Section from '../../components/Section.astro';
 import { content, root } from '../../lib/data.ts';
 import { postHref, byWhom, BOX, BOX_MEDIA, BOX_TEXT } from '../../lib/ui.ts';
@@ -86,19 +85,7 @@ const statusBy = byWhom(idea.by, label[idea.status]);
               <Input id="link" name="link" label="Link" type="url" placeholder="https://" value={idea.link ?? ''} autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
             </Field>
             {
-              idea.link && (idea.linkTitle || idea.linkImage) && (
-                <Card variant="row" interactive href={idea.link} target="_blank" rel="noopener noreferrer" class="flex items-center gap-4 overflow-hidden">
-                  {idea.linkImage && (
-                    <span class="relative -my-4 -ml-4 w-28 self-stretch">
-                      <img data-photo src={`/img/ideas/${encodeURIComponent(folder)}/${encodeURIComponent(idea.linkImage)}?w=256`} alt="" loading="lazy" class="transition-opacity absolute inset-0 size-full object-cover" />
-                    </span>
-                  )}
-                  <span class="flex min-w-0 flex-1 flex-col gap-1">
-                    {idea.linkTitle && <Text variant="small" class="line-clamp-2 break-words">{idea.linkTitle}</Text>}
-                    <Text variant="fine" class="truncate text-ink-soft">{idea.linkSite ?? domainOf(idea.link)}</Text>
-                  </span>
-                </Card>
-              )
+              idea.link && (idea.linkTitle || idea.linkImage) && <LinkCard link={idea.link} title={idea.linkTitle} image={idea.linkImage ? `/img/ideas/${encodeURIComponent(folder)}/${encodeURIComponent(idea.linkImage)}?w=256` : undefined} />
             }
             <Field label="Notes" for="text">
               <div data-box class={BOX}>

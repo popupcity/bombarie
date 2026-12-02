@@ -4,10 +4,12 @@ import Text from '@popupcity/ui/src/components/Text.astro';
 
 interface Props {
   link?: string | undefined;
+  title?: string | undefined;
+  image?: string | undefined;
   stacked?: boolean;
   class?: string;
 }
-const { link, stacked = false, class: className } = Astro.props;
+const { link, title, image, stacked = false, class: className } = Astro.props;
 const domain = link ? link.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0] : '';
 ---
 
@@ -24,10 +26,10 @@ const domain = link ? link.replace(/^https?:\/\/(www\.)?/, '').split(/[/?#]/)[0]
   ) : (
     <Card variant="row" interactive href={link || '#'} target="_blank" rel="noopener noreferrer" data-card hidden={!link} class:list={['flex items-center gap-4 overflow-hidden', className]}>
       <span class="relative -my-4 -ml-4 w-28 self-stretch has-[img[hidden]]:hidden">
-        <img data-card-image hidden alt="" class="absolute inset-0 size-full object-cover" />
+        <img data-card-image hidden={!image} src={image} data-photo={image ? '' : undefined} loading={image ? 'lazy' : undefined} alt="" class="transition-opacity absolute inset-0 size-full object-cover" />
       </span>
       <span class="flex min-w-0 flex-1 flex-col gap-1">
-        <Text variant="small" data-card-title class="line-clamp-2 break-words empty:hidden" />
+        <Text variant="small" data-card-title class="line-clamp-2 break-words empty:hidden">{title}</Text>
         <Text variant="fine" data-card-site class="truncate text-ink-soft">{domain}</Text>
       </span>
     </Card>
