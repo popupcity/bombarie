@@ -212,3 +212,15 @@ test('the preview counts graphemes against 300, turns an entity into its handle 
   assert.equal(shown.replies?.length, 1);
   assert.match(preview('x'.repeat(305), 'bluesky', new Map()).notes.join(), /5 characters over the Bluesky limit of 300/);
 });
+
+test('a link and pictures cannot be combined on Bluesky, Facebook or Threads', async () => {
+  const { facebook } = await import('./facebook.ts');
+  const { threads } = await import('./threads.ts');
+  const both = post({ link: 'https://example.com/a', images: ['a.jpg'] });
+  const page: Channel = { platform: 'facebook', page: '1', handle: 'x' };
+  const holds = (issues: string[]) => issues.some((issue) => issue.includes('a link and pictures cannot be combined'));
+  assert.ok(holds(bluesky.validate(both, channel)));
+  assert.ok(holds(facebook.validate(both, page)));
+  assert.ok(holds(threads.validate(both, { platform: 'threads', handle: 'x' })));
+  assert.ok(!holds(bluesky.validate(post({ link: 'https://example.com/a' }), channel)));
+});

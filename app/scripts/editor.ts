@@ -112,6 +112,25 @@ function init(root: HTMLElement) {
     });
 
   let cardAsked = 0;
+  const pictured = () => {
+    const fields = readFields(raw);
+    return fields.ok && fields.images.length > 0;
+  };
+  function lockLink() {
+    if (!link) return;
+    const withPictures = pictured();
+    const withLink = link.value.trim() !== '';
+    link.disabled = withPictures;
+    link.title = withPictures ? 'A post with pictures cannot also have a link' : '';
+    const tile = document.getElementById('image-dropzone');
+    const input = document.getElementById('image-input') as HTMLInputElement | null;
+    if (input && tile) {
+      input.disabled = withLink;
+      tile.title = withLink ? 'A post with a link cannot also have pictures' : '';
+      tile.classList.toggle('opacity-(--dim)', withLink);
+    }
+    for (const card of document.querySelectorAll<HTMLElement>('[data-card]')) card.hidden = withPictures || !card.dataset.valid;
+  }
   async function showCard() {
     const cards = [...document.querySelectorAll<HTMLElement>('[data-card]')];
     if (cards.length === 0 || !link) return;
@@ -119,14 +138,17 @@ function init(root: HTMLElement) {
     const valid = /^https?:\/\/\S+$/.test(address);
     const fill = (found: { title?: string; site?: string; description?: string; imageUrl?: string }, host: string) => {
       for (const card of cards) {
-        card.hidden = !valid;
+        card.dataset.valid = valid ? '1' : '';
+        if (card instanceof HTMLAnchorElement && valid) card.href = address;
         card.querySelector('[data-card-site]')!.textContent = found.site ?? host;
         card.querySelector('[data-card-title]')!.textContent = found.title ?? '';
-        card.querySelector('[data-card-description]')!.textContent = found.description ?? '';
+        const description = card.querySelector('[data-card-description]');
+        if (description) description.textContent = found.description ?? '';
         const image = card.querySelector<HTMLImageElement>('[data-card-image]')!;
         image.hidden = !found.imageUrl;
         if (found.imageUrl) image.src = found.imageUrl;
       }
+      lockLink();
     };
     if (!valid) return fill({}, '');
     const host = new URL(address).hostname;
@@ -394,6 +416,7 @@ function init(root: HTMLElement) {
   }
 
   function renderImages(fields: Fields) {
+    lockLink();
     const names = fields.ok ? fields.images : [];
     renderUnused(fields.ok ? allMedia(names, fields.body) : null);
     $('image-list').replaceChildren(
@@ -978,7 +1001,10 @@ function init(root: HTMLElement) {
     }, 300);
   });
   date.addEventListener('input', () => edit(withDate(raw, date.value)));
-  link?.addEventListener('input', () => readFields(raw).ok && edit(withLink(raw, link.value)));
+  link?.addEventListener('input', () => {
+    if (readFields(raw).ok) edit(withLink(raw, link.value));
+    lockLink();
+  });
   link?.addEventListener('change', () => void showCard());
   void showCard();
   manual.addEventListener('input', () => edit(withManual(raw, manual.checked)));

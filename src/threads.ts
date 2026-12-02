@@ -60,6 +60,7 @@ export const threads: Provider = {
     if (post.images.some(isDocument)) issues.push('Threads does not take a PDF');
     const videos = post.images.filter(isVideo);
     if (videos.length > 1 || (videos.length === 1 && post.images.length > 1)) issues.push('a video cannot be combined with other files; use one video or only images');
+    if (post.link && post.images.length > 0) issues.push('a link and pictures cannot be combined; remove one');
     if (post.images.length > MAX_ITEMS) issues.push(`more than ${MAX_ITEMS} images`);
     if (post.type === 'story') issues.push('Threads has no stories');
     const replies = post.replies ?? [];

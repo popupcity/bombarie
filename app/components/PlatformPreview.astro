@@ -128,7 +128,7 @@ const actions = platform === 'substack' && type !== 'note' ? [] : (ACTIONS[platf
         {images.map((name) => <li><img data-photo src={picture(name)} alt="" class="transition-opacity block h-auto w-full object-cover" /></li>)}
       </ul>
       {(platform === 'facebook' || platform === 'threads' || platform === 'bluesky') && type !== 'story' && (
-        <LinkCard link={link} />
+        <LinkCard link={link} stacked />
       )}
       <footer class="flex items-center justify-between border-t border-line pt-3">
         {actions.map(([icon, label]) => <span class={action}><Icon name={icon} class="text-lg" /><span class="hidden @xs:inline">{label}</span></span>)}

@@ -19,6 +19,7 @@ import Shell from '../../layouts/Shell.astro';
 import Button from '@popupcity/ui/src/components/Button.astro';
 import Input from '@popupcity/ui/src/components/Input.astro';
 import LinkCard from '../../components/LinkCard.astro';
+import Field from '../../components/Field.astro';
 import Icon from '@popupcity/ui/src/components/Icon.astro';
 import ManualDialog from '../../components/ManualDialog.astro';
 import DeleteDialog from '../../components/DeleteDialog.astro';
@@ -271,8 +272,10 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                 </div>
                 {
                   linkable && (
-                    <div class:list={[BAND, 'flex flex-col gap-3']}>
-                      <Input id="link" type="url" label="Link" value={fields.ok ? fields.link : ''} placeholder="Link, shown as a card" {...quiet} />
+                    <div class:list={[BAND, 'flex flex-col gap-4']}>
+                      <Field label="Link" for="link">
+                        <Input id="link" type="url" label="Link" value={fields.ok ? fields.link : ''} placeholder="https://" {...quiet} />
+                      </Field>
                       <LinkCard link={fields.ok ? fields.link : ''} />
                     </div>
                   )
