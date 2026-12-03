@@ -35,7 +35,7 @@ const firstLine = card.text.split('\n').find((line) => line.trim() !== '') ?? ''
     {showTime ? card.time : ''}
   </time>
   <Card data-drag-card interactive alert={Boolean(card.problem)} class:list={['@container relative', first && 'overflow-hidden after:pointer-events-none after:absolute after:inset-0 after:rounded-xl after:[box-shadow:inherit]']}>
-    <div class:list={['grid min-w-0 grid-cols-[minmax(0,1fr)_auto] content-start items-center gap-x-3 gap-y-4', first && 'pr-24 @sm:min-h-37 @sm:pr-36 @sm:md:min-h-33']}>
+    <div class:list={['grid min-w-0 grid-cols-[minmax(0,1fr)_1.5rem] content-start @xl:grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-4', first && 'pr-24 @sm:min-h-37 @sm:pr-36 @sm:md:min-h-33']}>
       <div class="col-start-1 row-start-1 flex min-h-8 min-w-0 items-center gap-4 text-sm text-ink-soft">
         <time class="tabular-nums md:hidden">{card.time}</time>
         <span class="flex min-w-0 items-center gap-2">
