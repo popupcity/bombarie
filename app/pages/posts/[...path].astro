@@ -301,6 +301,15 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                     </template>
                     <ChoiceMenu bare id="delay-menu" label="" tone="ink" options={DELAYS.map((minutes) => ({ label: afterLabel(minutes), active: false, attrs: { 'data-after': minutes } }))} />
                     {variant.platform === 'threads' && (
+                      <template id="reply-link">
+                        <div data-reply-link-band class={BAND}>
+                          <Field label="Link" for="reply-link-input">
+                            <Input id="reply-link-input" type="url" label="Link" value="" placeholder="https://" data-reply-link {...quiet} />
+                          </Field>
+                        </div>
+                      </template>
+                    )}
+                    {variant.platform === 'threads' && (
                       <template id="reply-media">
                         <div data-box-media class={BOX_MEDIA}>
                           <ul data-list class="contents" />

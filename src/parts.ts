@@ -2,6 +2,7 @@ export interface Part {
   text: string;
   by?: string;
   images?: string[];
+  link?: string;
   after?: number;
 }
 
@@ -19,19 +20,24 @@ export const afterLabel = (minutes: number): string => {
 export const afterText = (minutes: number): string => (minutes % 1440 === 0 ? `+${minutes / 1440}d` : minutes % 60 === 0 ? `+${minutes / 60}h` : `+${minutes}m`);
 const MEDIA_LINE = /^[ \t]*!\[[^\]]*\]\((?:<([^<>]+)>|([^()<>\s]+))\)[ \t]*$/;
 
-function takeMedia(lines: string[]): { text: string; images: string[] } {
+const LINK_LINE = /^[ \t]*\[link\]\((https?:\/\/[^\s()<>]+)\)[ \t]*$/;
+
+function takeMedia(lines: string[], replies = false): { text: string; images: string[]; link?: string } {
   const images: string[] = [];
+  let link: string | undefined;
   const kept = lines.filter((line) => {
     const found = MEDIA_LINE.exec(line);
     if (found) images.push((found[1] ?? found[2])!);
-    return !found;
+    const linked = replies ? LINK_LINE.exec(line) : null;
+    if (linked) link = linked[1];
+    return !found && !linked;
   });
-  return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), images };
+  return { text: kept.join('\n').replace(/\n{3,}/g, '\n\n').trim(), images, ...(link && { link }) };
 }
 
 const mediaLines = (names: string[]): string => names.map((name) => `![](${/[\s()]/.test(name) ? `<${name}>` : name})`).join('\n');
 
-const withMediaLines = (text: string, images: string[] = []): string => [text.trim(), mediaLines(images)].filter(Boolean).join('\n\n');
+const withMediaLines = (text: string, images: string[] = [], link?: string): string => [text.trim(), mediaLines(images), link ? `[link](${link})` : ''].filter(Boolean).join('\n\n');
 
 export const splitMedia = (text: string): { text: string; images: string[] } => takeMedia(text.split('\n'));
 
@@ -59,15 +65,15 @@ export function splitThread(body: string): Part[] {
     if (found) parts.push({ lines: [], ...(found[1] && { by: found[1] }), ...(found[2] && Number(found[2]) > 0 && { after: Number(found[2]) * UNIT[found[3] as 'm' | 'h' | 'd'] }) });
     else parts[parts.length - 1]!.lines.push(line);
   }
-  return parts.map(({ lines, by, after }) => {
-    const { text, images } = takeMedia(lines);
-    return { text, ...(by && { by }), ...(after && { after }), ...(images.length > 0 && { images }) };
+  return parts.map(({ lines, by, after }, index) => {
+    const { text, images, link } = takeMedia(lines, index > 0);
+    return { text, ...(by && { by }), ...(after && { after }), ...(images.length > 0 && { images }), ...(link && { link }) };
   });
 }
 
 export const splitParts = (body: string): string[] => splitThread(body).map((part) => part.text);
 
 export const joinThread = ([first, ...later]: Part[]): string =>
-  [withMediaLines(first?.text ?? '', first?.images), ...later.map((part) => [`---${part.by ? ` ${part.by}` : ''}${part.after ? ` ${afterText(part.after)}` : ''}`, withMediaLines(part.text, part.images)].filter(Boolean).join('\n\n'))].join('\n\n');
+  [withMediaLines(first?.text ?? '', first?.images), ...later.map((part) => [`---${part.by ? ` ${part.by}` : ''}${part.after ? ` ${afterText(part.after)}` : ''}`, withMediaLines(part.text, part.images, part.link)].filter(Boolean).join('\n\n'))].join('\n\n');
 
 export const allMedia = (images: string[], body: string): string[] => [...new Set([...images, ...splitThread(body).flatMap((part) => part.images ?? [])])];

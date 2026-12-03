@@ -13,7 +13,7 @@ import { coverLabel, isDocument, mediaKind, needsCover } from '../../src/types.t
 import { pdfCover } from './pdfcover.ts';
 import { videoCover } from './videocover.ts';
 import { PLATFORM_LABEL, type Platform, type PostStatus } from '../../src/types.ts';
-import { ADD_TILE, BOX, BOX_TEXT, BY_PHOTO, byWhom, githubAvatar, plannedText, segmentLook } from '../lib/ui.ts';
+import { ADD_TILE, BAND, BANDS, BOX_TEXT, BY_PHOTO, byWhom, githubAvatar, plannedText, segmentLook } from '../lib/ui.ts';
 import { autocomplete } from './autocomplete.ts';
 import { afterText, allMedia, joinThread, splitThread } from '../../src/parts.ts';
 import './datepicker.ts';
@@ -407,6 +407,8 @@ function init(root: HTMLElement) {
 
   function paintReplyMedia(wrapper: Element) {
     const names = imagesOf(wrapper);
+    const band = wrapper.querySelector<HTMLElement>('[data-reply-link-band]');
+    if (band) band.hidden = names.length > 0;
     const reordered = (from: number, to: number) => {
       const next = [...names];
       next.splice(to, 0, ...next.splice(from, 1));
@@ -780,7 +782,8 @@ function init(root: HTMLElement) {
       const wrapper = area.closest<HTMLElement>('[data-reply]')!;
       const by = wrapper.dataset.by;
       const after = Number(wrapper.dataset.after) || 0;
-      return { text: fromEdit(area.value, entities), ...(by && { by }), ...(after > 0 && { after }), images: imagesOf(wrapper) };
+      const link = wrapper.querySelector<HTMLInputElement>('[data-reply-link]')?.value.trim();
+      return { text: fromEdit(area.value, entities), ...(by && { by }), ...(after > 0 && { after }), images: imagesOf(wrapper), ...(link && { link }) };
     });
     edit(withBody(raw, replyBox ? joinThread([{ text: first }, ...later]) : first));
   };
@@ -915,7 +918,7 @@ function init(root: HTMLElement) {
       commitBody();
     });
 
-  function addReplyField(text: string, by?: string, images: string[] = [], after = 0): HTMLTextAreaElement {
+  function addReplyField(text: string, by?: string, images: string[] = [], after = 0, link = ''): HTMLTextAreaElement {
     replyCounter += 1;
     const area = h('textarea', { id: `reply-${replyCounter}`, rows: '4', placeholder: 'Write the reply. Type @ to mention.', 'aria-label': 'Reply', class: `${BOX_TEXT} min-h-16 pr-22 text-lg` }) as HTMLTextAreaElement;
     area.value = text;
@@ -932,7 +935,16 @@ function init(root: HTMLElement) {
     const name = h('p', { 'data-reply-name': '', class: 'flex items-center self-center text-sm text-ink-soft md:self-start' });
     const media = ($('reply-media') as HTMLTemplateElement | null)?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
     const delay = (document.getElementById('reply-delay') as HTMLTemplateElement | null)?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
-    const box = h('div', { 'data-box': true, class: `${BOX} relative col-span-2 md:col-span-1 md:col-start-2` }, h('div', { class: 'relative' }, area), ...(media ? [media] : []), remove, ...(delay ? [delay] : []));
+    media?.classList.add(...BAND.split(' '));
+    const linkBand = ($('reply-link') as HTMLTemplateElement | null)?.content.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
+    const linkInput = linkBand?.querySelector<HTMLInputElement>('[data-reply-link]');
+    if (linkBand && linkInput) {
+      linkInput.id = `reply-link-${replyCounter}`;
+      linkBand.querySelector('label')?.setAttribute('for', linkInput.id);
+      linkInput.value = link;
+      linkInput.addEventListener('input', commitBody);
+    }
+    const box = h('div', { 'data-box': true, class: `${BANDS} relative col-span-2 md:col-span-1 md:col-start-2` }, h('div', { class: 'flex flex-col divide-y divide-line' }, h('div', { class: `${BAND} relative` }, area), ...(linkBand ? [linkBand] : []), ...(media ? [media] : [])), remove, ...(delay ? [delay] : []));
     const wrapper = h('div', { 'data-reply': '', class: 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2' }, replyFace(), name, box);
     const picker = media?.querySelector('input');
     picker?.addEventListener('change', () => {
@@ -960,7 +972,7 @@ function init(root: HTMLElement) {
     const [first, ...later] = splitThread(text);
     body.value = toEdit(first?.text ?? '', entities);
     replyBox.replaceChildren();
-    for (const part of later) addReplyField(toEdit(part.text, entities), part.by, part.images, part.after);
+    for (const part of later) addReplyField(toEdit(part.text, entities), part.by, part.images, part.after, part.link);
     lockSentReplies();
   }
   body.addEventListener('input', commitBody);

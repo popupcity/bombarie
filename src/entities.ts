@@ -6,7 +6,7 @@ import { slugify } from './campaign.ts';
 import { entityKey } from './mentions.ts';
 import type { Entities, Entity } from './mentions.ts';
 
-const KEYS = new Set(['name', 'linkedin', 'instagram', 'bluesky']);
+const KEYS = new Set(['name', 'linkedin', 'instagram', 'threads', 'bluesky']);
 const URN = /^urn:li:(person|organization):\S+$/;
 const HANDLE = /^[A-Za-z0-9._]+$/;
 const BLUESKY = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
@@ -15,7 +15,7 @@ function parseEntity(slug: string, text: string): Entity {
   const { data } = splitFrontmatter(`${text}\n`);
   if (!isRecord(data)) throw new Error('the properties at the top must be name: value lines, starting with name');
   for (const key of Object.keys(data)) {
-    if (!KEYS.has(key)) throw new Error(`unknown key "${key}"; use name, linkedin, instagram or bluesky`);
+    if (!KEYS.has(key)) throw new Error(`unknown key "${key}"; use name, linkedin, instagram, threads or bluesky`);
   }
   if (typeof data.name !== 'string' || data.name.trim() === '') throw new Error('name is missing');
   const name = data.name.trim();
@@ -32,6 +32,12 @@ function parseEntity(slug: string, text: string): Entity {
       throw new Error('instagram must be a handle without @');
     }
     entity.instagram = data.instagram;
+  }
+  if (data.threads !== undefined) {
+    if (typeof data.threads !== 'string' || !HANDLE.test(data.threads)) {
+      throw new Error('threads must be a handle without @');
+    }
+    entity.threads = data.threads;
   }
   if (data.bluesky !== undefined) {
     if (typeof data.bluesky !== 'string' || !BLUESKY.test(data.bluesky)) {
@@ -69,19 +75,21 @@ export function findEntity(root: string, slug: string): Entity | undefined {
 const entityFile = (root: string, slug: string): string => join(root, 'entities', `${slug}.md`);
 const yamlText = (text: string): string => (/^[\p{L}\p{N}][\p{L}\p{N} ._()-]*$/u.test(text) && !text.endsWith(' ') ? text : JSON.stringify(text));
 
-type EntityInput = { name: string; linkedin: string; instagram: string; bluesky?: string };
+type EntityInput = { name: string; linkedin: string; instagram: string; threads?: string; bluesky?: string };
 
 function clean(input: EntityInput): Required<EntityInput> {
   const name = input.name.trim();
   const linkedin = input.linkedin.trim();
   const instagram = input.instagram.trim().replace(/^@/, '');
+  const threads = (input.threads ?? '').trim().replace(/^@/, '');
   const bluesky = (input.bluesky ?? '').trim().replace(/^@/, '').toLowerCase();
   if (!/[A-Za-z0-9À-ÿ]/.test(name)) throw new Error('give it a name with letters or numbers in it');
   if (/[[\]|#/\\]/.test(name) || name.startsWith('.')) throw new Error('the name cannot contain [ ] | # / or \\');
   if (linkedin !== '' && !URN.test(linkedin)) throw new Error('linkedin must be a urn:li:person: or urn:li:organization: urn');
   if (instagram !== '' && !HANDLE.test(instagram)) throw new Error('instagram must be a handle without @');
+  if (threads !== '' && !HANDLE.test(threads)) throw new Error('threads must be a handle without @');
   if (bluesky !== '' && !BLUESKY.test(bluesky)) throw new Error('bluesky must be a handle such as name.bsky.social, without @');
-  return { name, linkedin, instagram, bluesky };
+  return { name, linkedin, instagram, threads, bluesky };
 }
 
 function slugFor(name: string, others: Entity[]): string {
@@ -91,8 +99,8 @@ function slugFor(name: string, others: Entity[]): string {
   return slug;
 }
 
-const render = ({ name, linkedin, instagram, bluesky }: Required<EntityInput>, body: string): string => {
-  const lines = [`name: ${yamlText(name)}`, ...(linkedin ? [`linkedin: ${linkedin}`] : []), ...(instagram ? [`instagram: ${instagram}`] : []), ...(bluesky ? [`bluesky: ${bluesky}`] : [])];
+const render = ({ name, linkedin, instagram, threads, bluesky }: Required<EntityInput>, body: string): string => {
+  const lines = [`name: ${yamlText(name)}`, ...(linkedin ? [`linkedin: ${linkedin}`] : []), ...(instagram ? [`instagram: ${instagram}`] : []), ...(threads ? [`threads: ${threads}`] : []), ...(bluesky ? [`bluesky: ${bluesky}`] : [])];
   return `---\n${lines.join('\n')}\n---\n${body === '' ? '' : `\n${body}\n`}`;
 };
 

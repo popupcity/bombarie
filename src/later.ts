@@ -10,9 +10,9 @@ export const heldAt = (post: Post): number => post.replyAfter?.findIndex((minute
 export function early(post: Post): Post {
   const hold = heldAt(post);
   if (hold < 0) return post;
-  const { replies, replyBy, replyImages, replyAfter, ...rest } = post;
+  const { replies, replyBy, replyImages, replyLinks, replyAfter, ...rest } = post;
   if (hold === 0 || replies === undefined) return rest;
-  return { ...rest, replies: replies.slice(0, hold), ...(replyBy && { replyBy: replyBy.slice(0, hold) }), ...(replyImages && { replyImages: replyImages.slice(0, hold) }) };
+  return { ...rest, replies: replies.slice(0, hold), ...(replyBy && { replyBy: replyBy.slice(0, hold) }), ...(replyImages && { replyImages: replyImages.slice(0, hold) }), ...(replyLinks && { replyLinks: replyLinks.slice(0, hold) }) };
 }
 
 export const dueTimes = (post: Post, postedAt: Date): Date[] => {
@@ -53,7 +53,7 @@ export async function runLater(posts: Post[], deps: RunDeps, busy: Set<string> =
         continue;
       }
       const media = deps.context(post);
-      const result = await postReplies(post.id, post.channel, post.replies.slice(0, end), { ...deps, fetch: fetchImpl }, post.mentions, post.replyBy?.slice(0, end), { images: post.replyImages?.slice(0, end), publicImage: media.publicImage, publicVideo: media.publicVideo });
+      const result = await postReplies(post.id, post.channel, post.replies.slice(0, end), { ...deps, fetch: fetchImpl }, post.mentions, post.replyBy?.slice(0, end), { images: post.replyImages?.slice(0, end), links: post.replyLinks?.slice(0, end), publicImage: media.publicImage, publicVideo: media.publicVideo });
       if (result.warning) await stop(deps, post.id, result.warning);
       outcomes.push({ id: post.id, sent: result.sent, ...(result.warning && { message: result.warning }) });
     } catch (err) {

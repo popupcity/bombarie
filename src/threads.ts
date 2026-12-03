@@ -68,6 +68,9 @@ export const threads: Provider = {
     if (post.replyImages?.some((names) => names.some(isDocument))) issues.push('Threads does not take a PDF in a reply');
     if (post.replyImages?.some((names) => names.length > 1 && names.some(isVideo))) issues.push('a video in a reply cannot be combined with other files');
     if (post.replyImages?.some((names) => names.length > MAX_ITEMS)) issues.push(`more than ${MAX_ITEMS} images in a reply`);
+    post.replyLinks?.forEach((link, index) => {
+      if (link && (post.replyImages?.[index]?.length ?? 0) > 0) issues.push(`reply ${index + 1}: ${LINK_OR_PICTURES}`);
+    });
     replies.forEach((reply, index) => {
       if (reply === '') issues.push(`reply ${index + 1} is empty`);
       if (reply.length > MAX_CHARS) issues.push(`reply ${index + 1} is over ${MAX_CHARS} characters`);
@@ -106,13 +109,13 @@ export const threads: Provider = {
       url = undefined;
     }
     const replies = post.replies ?? [];
-    const done = await chain(context, user, token, id, replies, 0, post.replyImages);
+    const done = await chain(context, user, token, id, replies, 0, post.replyImages, post.replyLinks);
     return { id, ...(url !== undefined && { url }), ...(done.warning !== undefined && { warning: `Posted, but ${done.warning}` }), ...(replies.length > 0 && { replies: { count: done.sent, ids: done.ids, ...(done.last !== undefined && { last: done.last }) } }) };
   },
 
   async reply(input, _channel, credentials, fetchImpl): Promise<ReplyResult> {
     const context = { fetch: fetchImpl, publicImage: input.publicImage, publicVideo: input.publicVideo } as SendContext;
-    return chain(context, userOf(credentials), credentials.accessToken, input.last ?? input.remoteId, input.texts, input.offset, input.images);
+    return chain(context, userOf(credentials), credentials.accessToken, input.last ?? input.remoteId, input.texts, input.offset, input.images, input.links);
   }
 };
 
@@ -135,7 +138,7 @@ async function pictures(context: SendContext, user: string, token: string, paths
   return carousel;
 }
 
-async function chain(context: SendContext, user: string, token: string, from: string, texts: string[], offset: number, images: string[][] = []): Promise<ReplyResult> {
+async function chain(context: SendContext, user: string, token: string, from: string, texts: string[], offset: number, images: string[][] = [], links: string[] = []): Promise<ReplyResult> {
   let parent = from;
   const ids: string[] = [];
   let sent = 0;
@@ -149,7 +152,8 @@ async function chain(context: SendContext, user: string, token: string, from: st
       if (clip) created = await video(context, user, token, clip, params);
       else if (attached.length > 0) created = await pictures(context, user, token, attached, params);
       else {
-        created = await container(context, user, token, { media_type: 'TEXT', ...params }, label);
+        const link = links[index];
+        created = await container(context, user, token, { media_type: 'TEXT', ...params, ...(link ? { link_attachment: link } : {}) }, label);
         await ready(context, created, token);
       }
       const published = await call(context, `${user}/threads_publish`, token, { creation_id: created }, label, true);

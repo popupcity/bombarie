@@ -11,11 +11,12 @@ import ValueButton from './ValueButton.astro';
 interface Props {
   linkedin: string;
   instagram: string;
+  threads?: string;
   bluesky?: string;
   error?: string;
 }
 const SPELLING = 'Type @ in a post to mention it. On LinkedIn the name must be spelled exactly like the page, capitals included.';
-const { linkedin, instagram, bluesky = '', error = '' } = Astro.props;
+const { linkedin, instagram, threads = '', bluesky = '', error = '' } = Astro.props;
 ---
 
 <Form id="entity-form">
@@ -36,6 +37,9 @@ const { linkedin, instagram, bluesky = '', error = '' } = Astro.props;
     </Field>
     <Field label="Instagram" for="instagram">
       <Input id="instagram" name="instagram" label="Instagram" value={instagram} placeholder="@username" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
+    </Field>
+    <Field label="Threads" for="threads">
+      <Input id="threads" name="threads" label="Threads" value={threads} placeholder="@username" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
     </Field>
     <Field label="Bluesky" for="bluesky">
       <Input id="bluesky" name="bluesky" label="Bluesky" value={bluesky} placeholder="name.bsky.social" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />

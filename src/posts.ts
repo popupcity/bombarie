@@ -60,6 +60,7 @@ export function parsePost({ id, folder, text, channel, type, platform, entities 
   const replies = later.map((part) => expandWikilinks(part.text, platform, entities));
   const replyBy = later.map((part) => (part.by && part.by !== channel ? part.by : ''));
   if (platform !== 'linkedin' && replyBy.some(Boolean)) throw new Error('only a LinkedIn reply can be posted by another account');
+  if (platform !== 'threads' && later.some((part) => part.link)) throw new Error('only a Threads reply can have a link');
   if (!manual && status === 'planned' && expanded.text === '') throw new Error('the text is empty; write something before planning');
 
   return {
@@ -77,6 +78,7 @@ export function parsePost({ id, folder, text, channel, type, platform, entities 
     ...(replies.length > 0 && { replies: replies.map((reply) => reply.text) }),
     ...(replyBy.some(Boolean) && { replyBy }),
     ...(later.some((part) => part.after) && { replyAfter: later.map((part) => part.after ?? 0) }),
+    ...(later.some((part) => part.link) && { replyLinks: later.map((part) => part.link ?? '') }),
     ...(later.some((part) => part.images) && { replyImages: later.map((part) => part.images ?? []) })
   };
 }

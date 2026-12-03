@@ -41,6 +41,9 @@ const toast = outcome && outcome.name === 'entity' ? { tone: outcome.ok ? 'ok' :
                 <span title={entity.instagram ? `@${entity.instagram}` : 'No Instagram handle: shown as plain text'} class:list={[!entity.instagram && 'opacity-(--dim)']}>
                   <PlatformMark platform="instagram" class="size-6" />
                 </span>
+                <span title={entity.threads ? `@${entity.threads}` : 'No Threads handle: shown as plain text'} class:list={[!entity.threads && 'opacity-(--dim)']}>
+                  <PlatformMark platform="threads" class="size-6" />
+                </span>
                 <span title={entity.bluesky ? `@${entity.bluesky}` : 'No Bluesky handle: shown as plain text'} class:list={[!entity.bluesky && 'opacity-(--dim)']}>
                   <PlatformMark platform="bluesky" class="size-6" />
                 </span>

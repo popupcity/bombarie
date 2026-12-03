@@ -200,3 +200,11 @@ test('a reply with a video is a VIDEO reply under its parent', async () => {
   const made = calls.filter((c) => c.url.endsWith('/threads')).map((c) => c.body);
   assert.deepEqual([made[1]?.media_type, made[1]?.video_url, made[1]?.reply_to_id, made[1]?.text], ['VIDEO', 'https://x.test/public/clip.mp4', 'm1', 'Watch.']);
 });
+
+test('a reply with a link sends it as a link attachment and cannot also have pictures', async () => {
+  const { calls, context } = setup();
+  await threads.send(post({ replies: ['Read this.', 'Plain.'], replyLinks: ['https://example.com/a', ''] }), channel, credentials, context);
+  const replies = calls.filter((c) => c.url.endsWith('/threads') && c.body.reply_to_id !== undefined);
+  assert.deepEqual([replies[0]?.body.link_attachment, replies[1]?.body.link_attachment], ['https://example.com/a', undefined]);
+  assert.match(threads.validate(post({ replies: ['x'], replyLinks: ['https://example.com/a'], replyImages: [['a.jpg']] }), channel)[0] ?? '', /reply 1: a link and pictures/);
+});

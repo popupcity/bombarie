@@ -76,6 +76,10 @@ test('wikilinks expand per platform and fix the casing', () => {
     text: 'Met @popupcity en Jan.',
     mentions: {}
   });
+  const withThreads = new Map(entities);
+  withThreads.set('pop-up city', { ...entities.get('pop-up city')!, threads: 'popupcity.nl' });
+  assert.equal(expandWikilinks(body, 'threads', withThreads).text, 'Met @popupcity.nl en Jan.');
+  assert.equal(expandWikilinks(body, 'threads', entities).text, 'Met Pop-Up City en Jan.');
   assert.deepEqual(expandWikilinks(body, 'facebook', entities), {
     text: 'Met Pop-Up City en Jan.',
     mentions: {}

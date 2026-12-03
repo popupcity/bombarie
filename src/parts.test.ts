@@ -18,3 +18,12 @@ test('a separator can name the LinkedIn channel that posts the comment, and join
   assert.equal(joinThread(splitThread(body)), body);
   assert.equal(splitThread('A\n--- not a channel\nB').length, 1);
 });
+
+test('a [link](address) line in a later part is its link, and joining gives it back', async () => {
+  const { joinThread, splitThread } = await import('./parts.ts');
+  const body = 'First.\n\n---\n\nRead this.\n\n[link](https://example.com/a)';
+  const parts = splitThread(body);
+  assert.deepEqual([parts[1]?.text, parts[1]?.link], ['Read this.', 'https://example.com/a']);
+  assert.equal(joinThread(parts), body);
+  assert.equal(splitThread('[link](https://example.com/a)')[0]?.text, '[link](https://example.com/a)');
+});
