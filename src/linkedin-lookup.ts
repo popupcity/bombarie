@@ -14,22 +14,25 @@ export function readPage(html: string): { name: string; urn: string } | null {
   const counts = new Map<string, number>();
   for (const match of html.matchAll(/urn:li:(?:fsd_company|company|organization):(\d+)/g)) counts.set(match[1]!, (counts.get(match[1]!) ?? 0) + 1);
   const id = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-  const title = /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i.exec(html)?.[1] ?? /<title>([^<]+)<\/title>/i.exec(html)?.[1] ?? '';
-  const name = title
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
-    .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
-    .replace(/\s*[|\-–]\s*LinkedIn\s*$/i, '')
-    .replace(/\s*\|\s*[\d,.]+\s+followers.*$/i, '')
-    .trim();
+  const og = /<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i.exec(html)?.[1] ?? '';
+  const tab = /<title[^>]*>([^<]+)<\/title>/i.exec(html)?.[1] ?? '';
+  const clean = (title: string) =>
+    title
+      .replace(/&amp;/g, '&')
+      .replace(/&quot;/g, '"')
+      .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
+      .replace(/&#x([0-9a-f]+);/gi, (_, code: string) => String.fromCharCode(parseInt(code, 16)))
+      .replace(/\s*[|\-–]\s*LinkedIn\s*$/i, '')
+      .replace(/\s*\|\s*[\d,.]+\s+followers.*$/i, '')
+      .trim();
+  const name = clean(tab).replace(/\s*[:：]\s*[^:：]+$/, '').trim() || clean(og);
   return id && name ? { name, urn: `urn:li:organization:${id}` } : null;
 }
 
-export async function lookupPage(vanity: string, fetchImpl: typeof fetch = fetch): Promise<{ name: string; urn: string }> {
+export async function lookupPage(vanity: string, fetchImpl: typeof fetch = fetch, host = 'www.linkedin.com'): Promise<{ name: string; urn: string }> {
   let res: Response;
   try {
-    res = await fetchImpl(`https://www.linkedin.com/company/${encodeURIComponent(vanity)}/`, {
+    res = await fetchImpl(`https://${host}/company/${encodeURIComponent(vanity)}/`, {
       headers: { 'User-Agent': 'Bombarie/1.0 (single page lookup)', 'Accept-Language': 'en', Accept: 'text/html' },
       signal: AbortSignal.timeout(8000)
     });

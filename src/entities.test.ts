@@ -86,6 +86,12 @@ test('wikilinks expand per platform and fix the casing', () => {
   });
 });
 
+test('on LinkedIn a mention is written as the page name and tagged there', () => {
+  const { entities } = loadEntities(project({ 'puc.md': '---\nname: PUC\nlinkedin: urn:li:organization:1\npage: Pop-Up City\n---\n' }));
+  assert.deepEqual(expandWikilinks('Met [[PUC]].', 'linkedin', entities), { text: 'Met Pop-Up City.', tags: [{ start: 4, length: 11, urn: 'urn:li:organization:1' }] });
+  assert.equal(expandWikilinks('Met [[PUC]].', 'facebook', entities).text, 'Met PUC.');
+});
+
 test('unknown entities and unsupported link forms are refused', () => {
   const { entities } = loadEntities(project({ 'pop-up-city.md': popup }));
   assert.throws(() => expandWikilinks('Hi [[Nobody]]', 'linkedin', entities), /unknown entity \[\[Nobody\]\]/);

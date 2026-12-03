@@ -10,13 +10,14 @@ import ValueButton from './ValueButton.astro';
 
 interface Props {
   linkedin: string;
+  page?: string;
   instagram: string;
   threads?: string;
   bluesky?: string;
   error?: string;
 }
-const SPELLING = 'Type @ in a post to mention it. On LinkedIn the name must be spelled exactly like the page, capitals included.';
-const { linkedin, instagram, threads = '', bluesky = '', error = '' } = Astro.props;
+const SPELLING = 'Type @ in a post to mention it.';
+const { linkedin, page = '', instagram, threads = '', bluesky = '', error = '' } = Astro.props;
 ---
 
 <Form id="entity-form">
@@ -34,6 +35,9 @@ const { linkedin, instagram, threads = '', bluesky = '', error = '' } = Astro.pr
         <ValueButton href={bookmarklet()} external={false} draggable="true" onclick="return false">Copy from LinkedIn</ValueButton>
         <Hint text="Drag this to your bookmarks bar, click it on the company page, then paste the result in the LinkedIn field. Your own browser can read the page when a server cannot." />
       </div>
+    </Field>
+    <Field label="LinkedIn page name" for="page" hint="Only when it differs from the name above. Spelled exactly like the page, capitals included.">
+      <Input id="page" name="page" label="LinkedIn page name" value={page} autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
     </Field>
     <Field label="Instagram" for="instagram">
       <Input id="instagram" name="instagram" label="Instagram" value={instagram} placeholder="@username" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />

@@ -21,12 +21,25 @@ test('the page gives its own name and the id that appears most', () => {
   assert.equal(readPage('<html></html>'), null);
 });
 
+test('the name comes from the tab title whatever the language of the tab word', () => {
+  const tabbed = (title: string) => `<html><head><title>${title}</title><meta property="og:title" content="PBL Planbureau voor de Leefomgeving | LinkedIn"></head><body>urn:li:fsd_company:5</body></html>`;
+  for (const title of ['Planbureau voor de Leefomgeving (PBL): overzicht | LinkedIn', 'Planbureau voor de Leefomgeving (PBL): Overview | LinkedIn', 'Planbureau voor de Leefomgeving (PBL) : Présentation | LinkedIn', 'Planbureau voor de Leefomgeving (PBL)：概要 | LinkedIn']) {
+    assert.equal(readPage(tabbed(title))?.name, 'Planbureau voor de Leefomgeving (PBL)');
+  }
+  assert.equal(readPage(tabbed('Pop-Up City | LinkedIn'))?.name, 'Pop-Up City');
+});
+
 test('a lookup reads the public page, and says what to do when LinkedIn refuses', async () => {
   const ok = (async (url: string) => {
     assert.match(url, /\/company\/pop-up-city\/$/);
     return new Response(page('Pop-Up City | LinkedIn', 'urn:li:fsd_company:716321'));
   }) as unknown as typeof fetch;
   assert.deepEqual(await lookupPage('pop-up-city', ok), { name: 'Pop-Up City', urn: 'urn:li:organization:716321' });
+  const regional = (async (url: string) => {
+    assert.match(url, /^https:\/\/nl\.linkedin\.com\/company\/pop-up-city\/$/);
+    return new Response(page('Pop-Up City | LinkedIn', 'urn:li:fsd_company:716321'));
+  }) as unknown as typeof fetch;
+  assert.equal((await lookupPage('pop-up-city', regional, 'nl.linkedin.com')).name, 'Pop-Up City');
   const blocked = (async () => new Response('Just a moment', { status: 403 })) as unknown as typeof fetch;
   await assert.rejects(lookupPage('x', blocked), /button below/);
 });

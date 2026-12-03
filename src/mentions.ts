@@ -4,6 +4,7 @@ export interface Entity {
   name: string;
   slug: string;
   linkedin?: string;
+  page?: string;
   instagram?: string;
   threads?: string;
   bluesky?: string;
@@ -26,7 +27,7 @@ export function expandWikilinks(body: string, platform: Platform, entities: Enti
     const raw = match[1] as string;
     const entity = entities.get(entityKey(raw));
     if (!entity) throw new Error(`unknown entity [[${raw.trim()}]]; create entities/${raw.trim()}.md`);
-    const written = platform === 'instagram' && entity.instagram ? `@${entity.instagram}` : platform === 'threads' && entity.threads ? `@${entity.threads}` : platform === 'bluesky' && entity.bluesky ? `@${entity.bluesky}` : entity.name;
+    const written = platform === 'linkedin' && entity.linkedin && entity.page ? entity.page : platform === 'instagram' && entity.instagram ? `@${entity.instagram}` : platform === 'threads' && entity.threads ? `@${entity.threads}` : platform === 'bluesky' && entity.bluesky ? `@${entity.bluesky}` : entity.name;
     if (platform === 'linkedin' && entity.linkedin) tags.push({ start: text.length, length: written.length, urn: entity.linkedin });
     text += written;
   }

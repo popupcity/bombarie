@@ -10,10 +10,10 @@ import { quiet } from '../../lib/ui.ts';
 import Shell from '../../layouts/Shell.astro';
 
 let error = '';
-let values = { name: '', linkedin: '', instagram: '', threads: '', bluesky: '' };
+let values = { name: '', linkedin: '', page: '', instagram: '', threads: '', bluesky: '' };
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
-  values = { name: String(form.get('name') ?? ''), linkedin: String(form.get('linkedin') ?? ''), instagram: String(form.get('instagram') ?? ''), threads: String(form.get('threads') ?? ''), bluesky: String(form.get('bluesky') ?? '') };
+  values = { name: String(form.get('name') ?? ''), linkedin: String(form.get('linkedin') ?? ''), page: String(form.get('page') ?? ''), instagram: String(form.get('instagram') ?? ''), threads: String(form.get('threads') ?? ''), bluesky: String(form.get('bluesky') ?? '') };
   try {
     const name = await addEntity(root, values);
     setOutcome({ name: 'entity', ok: true, message: `${name} is added.` });
@@ -33,7 +33,7 @@ if (Astro.request.method === 'POST') {
       </div>
     </header>
     <div class="lg:w-2/3">
-      <EntityForm linkedin={values.linkedin} instagram={values.instagram} threads={values.threads} bluesky={values.bluesky} error={error} />
+      <EntityForm linkedin={values.linkedin} page={values.page} instagram={values.instagram} threads={values.threads} bluesky={values.bluesky} error={error} />
     </div>
   </div>
 </Shell>
