@@ -817,17 +817,13 @@ function init(root: HTMLElement) {
     if (!on) renderImages(readFields(raw));
   }
   function lockMedia() {
-    for (const control of document.querySelectorAll<HTMLElement>('#images [data-unused-trigger], #images [data-tile] button:not([title="Rename"])')) if (sealed) control.hidden = true;
-    for (const name of document.querySelectorAll<HTMLButtonElement>('#images [data-tile] button[title="Rename"]')) name.disabled = sealed;
+    for (const control of document.querySelectorAll<HTMLElement>('#images [data-unused-trigger], #images [data-tile] button')) if (sealed) control.hidden = true;
     for (const handle of document.querySelectorAll<HTMLElement>('#images [data-full]')) handle.draggable = !sealed;
     for (const trigger of document.querySelectorAll<HTMLElement>('#images [data-unused-trigger]')) if (!sealed) trigger.hidden = false;
   }
   function lockTiles(wrapper: Element) {
     const on = (wrapper as HTMLElement).dataset.sealed !== undefined;
-    for (const button of wrapper.querySelectorAll<HTMLButtonElement>('[data-tile] button')) {
-      if (button.title === 'Rename') button.disabled = on;
-      else if (on) button.hidden = true;
-    }
+    if (on) for (const button of wrapper.querySelectorAll<HTMLElement>('[data-tile] button')) button.hidden = true;
   }
   function sealReply(wrapper: HTMLElement, on: boolean) {
     if (on) wrapper.dataset.sealed = '';
