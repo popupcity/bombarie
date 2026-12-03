@@ -116,7 +116,6 @@ function init(root: HTMLElement) {
     description?: string;
     imageUrl?: string;
   }
-  let cardAsked = 0;
   const pictured = () => {
     const fields = readFields(raw);
     return fields.ok && fields.images.length > 0;
@@ -129,12 +128,16 @@ function init(root: HTMLElement) {
     document.getElementById('link-band')!.hidden = withPictures && !withLink;
     const tile = document.getElementById('image-dropzone');
     if (tile) tile.hidden = withLink && !withPictures;
-    for (const card of document.querySelectorAll<HTMLElement>('[data-card]')) card.hidden = withPictures || !card.dataset.valid;
+    for (const card of mainCards()) card.hidden = withPictures || !card.dataset.valid;
   }
+  const mainCards = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-card]:not([data-reply-link-band] [data-card])')];
   async function showCard() {
-    const cards = [...document.querySelectorAll<HTMLElement>('[data-card]')];
+    const cards = mainCards();
     if (cards.length === 0 || !link) return;
-    const address = link.value.trim();
+    await fillCards(cards, link.value.trim(), mainTicket, lockLink);
+  }
+  const mainTicket = { n: 0 };
+  async function fillCards(cards: HTMLElement[], address: string, ticket: { n: number }, done: () => void) {
     const valid = /^https?:\/\/\S+$/.test(address);
     const fill = (found: Found, host: string) => {
       for (const card of cards) {
@@ -148,14 +151,14 @@ function init(root: HTMLElement) {
         image.hidden = !found.imageUrl;
         if (found.imageUrl) image.src = found.imageUrl;
       }
-      lockLink();
+      done();
     };
     if (!valid) return fill({}, '');
     const host = new URL(address).hostname.replace(/^www\./, '');
     fill({}, host);
-    const asked = ++cardAsked;
+    const asked = ++ticket.n;
     const response = await fetch('/api/link-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: address }) }).catch(() => null);
-    if (!response?.ok || asked !== cardAsked) return;
+    if (!response?.ok || asked !== ticket.n) return;
     fill((await response.json()) as Found, host);
   }
 
@@ -799,6 +802,13 @@ function init(root: HTMLElement) {
       wrapper.querySelector<HTMLButtonElement>('[popovertarget]')?.setAttribute('disabled', '');
       wrapper.querySelector('[data-reply-delay]')?.setAttribute('disabled', '');
       wrapper.querySelector('[data-box-media] label')?.remove();
+      const media = wrapper.querySelector<HTMLElement>('[data-box-media]');
+      if (media && !media.querySelector('li')) media.remove();
+      const link = wrapper.querySelector<HTMLInputElement>('[data-reply-link]');
+      if (link) {
+        link.readOnly = true;
+        if (link.value === '') wrapper.querySelector<HTMLElement>('[data-reply-link-band]')?.remove();
+      }
       for (const button of wrapper.querySelectorAll<HTMLElement>('[data-tile] button:not([title="Rename"])')) button.hidden = true;
     }
   }
@@ -943,6 +953,11 @@ function init(root: HTMLElement) {
       linkBand.querySelector('label')?.setAttribute('for', linkInput.id);
       linkInput.value = link;
       linkInput.addEventListener('input', commitBody);
+      const card = linkBand.querySelector<HTMLElement>('[data-card]');
+      const ticket = { n: 0 };
+      const paint = () => card && void fillCards([card], linkInput.value.trim(), ticket, () => (card.hidden = !card.dataset.valid));
+      linkInput.addEventListener('change', paint);
+      if (link !== '') paint();
     }
     const box = h('div', { 'data-box': true, class: `${BANDS} relative col-span-2 md:col-span-1 md:col-start-2` }, h('div', { class: 'flex flex-col divide-y divide-line' }, h('div', { class: `${BAND} relative` }, area), ...(linkBand ? [linkBand] : []), ...(media ? [media] : [])), remove, ...(delay ? [delay] : []));
     const wrapper = h('div', { 'data-reply': '', class: 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2' }, replyFace(), name, box);

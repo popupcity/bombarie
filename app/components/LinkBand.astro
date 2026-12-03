@@ -1,0 +1,20 @@
+---
+import Input from '@popupcity/ui/src/components/Input.astro';
+import { BAND, quiet } from '../lib/ui.ts';
+import Field from './Field.astro';
+import LinkCard from './LinkCard.astro';
+
+interface Props {
+  id: string;
+  value?: string;
+  reply?: boolean;
+}
+const { id, value = '', reply = false } = Astro.props;
+---
+
+<div {...reply ? { 'data-reply-link-band': true } : { id: 'link-band' }} class:list={[BAND, 'flex flex-col gap-4']}>
+  <Field label="Link" for={id}>
+    <Input id={id} type="url" label="Link" value={value} placeholder="https://" data-reply-link={reply ? '' : undefined} {...quiet} />
+  </Field>
+  <LinkCard link={value} />
+</div>
