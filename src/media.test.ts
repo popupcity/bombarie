@@ -143,3 +143,25 @@ test('an unused file goes with its cover, a used or unknown one stays', async ()
   await removeUnusedFile(store, folder, 'a.mp4', []);
   assert.deepEqual(await store.list(`posts/${folder}`), ['b.png']);
 });
+
+test('a big picture is shrunk when it is saved, a small one and a GIF are kept as they are', async () => {
+  const sharp = (await import('sharp')).default;
+  const { store, dir } = repo();
+  const noise = (width: number, height: number, channels: 3 | 4 = 3) => sharp({ create: { width, height, channels, background: { r: 10, g: 120, b: 200, alpha: channels === 4 ? 0.5 : 1 }, noise: { type: 'gaussian', mean: 128, sigma: 60 } } });
+  const big = await noise(3600, 2400).jpeg({ quality: 98 }).toBuffer();
+  const name = await saveImage(store, folder, 'big.jpg', big);
+  const stored = readFileSync(join(dir, name));
+  const size = await sharp(stored).metadata();
+  assert.ok(Math.max(size.width!, size.height!) === 2560 && stored.length < big.length);
+  const small = await noise(200, 100).jpeg({ quality: 80 }).toBuffer();
+  assert.deepEqual(readFileSync(join(dir, await saveImage(store, folder, 'small.jpg', small))), small);
+  const plain = (channels: 3 | 4) => sharp({ create: { width: 3000, height: 2000, channels, background: { r: 10, g: 120, b: 200, alpha: channels === 4 ? 0.5 : 1 } } }).png();
+  const clear = await plain(4).toBuffer();
+  const kept = await saveImage(store, folder, 'clear.png', clear);
+  assert.equal(kept, 'clear.png');
+  assert.equal((await sharp(readFileSync(join(dir, kept))).metadata()).hasAlpha, true);
+  const flat = await plain(3).toBuffer();
+  assert.equal(await saveImage(store, folder, 'flat.png', flat), 'flat.jpg');
+  const gif = new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 2, 3]);
+  assert.deepEqual(readFileSync(join(dir, await saveImage(store, folder, 'a.gif', gif))), Buffer.from(gif));
+});

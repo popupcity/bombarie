@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import sharp from 'sharp';
 import type { ContentStore } from './content-store.ts';
 import { renameMedia } from './parts.ts';
 
@@ -6,6 +7,8 @@ export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 export const MAX_DOCUMENT_BYTES = 50 * 1024 * 1024;
 export const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
+const MAX_SIDE = 2560;
+const LEAN_BYTES = 1_000_000;
 const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,100}\.(jpe?g|png|gif|webp|pdf|mp4)$/i;
 
 const startsWith = (bytes: Uint8Array, signature: number[], offset = 0): boolean => signature.every((value, i) => bytes[offset + i] === value);
@@ -40,6 +43,25 @@ export function tidyName(name: string): string {
   return `${stem || 'image'}${suffix.toLowerCase()}`;
 }
 
+type Stored = { bytes: Uint8Array; kind: 'jpg' | 'png' | 'gif' | 'webp' };
+
+async function shrink(bytes: Uint8Array, kind: Stored['kind']): Promise<Stored> {
+  if (kind === 'gif') return { bytes, kind };
+  try {
+    const { width = 0, height = 0, hasAlpha = false } = await sharp(bytes).metadata();
+    const big = Math.max(width, height) > MAX_SIDE;
+    if (!big && bytes.length <= LEAN_BYTES) return { bytes, kind };
+    const resized = sharp(bytes).rotate().resize(MAX_SIDE, MAX_SIDE, { fit: 'inside', withoutEnlargement: true });
+    const made: Stored =
+      kind === 'webp' ? { bytes: await resized.webp({ quality: 85 }).toBuffer(), kind }
+      : kind === 'png' && hasAlpha ? { bytes: await resized.png({ compressionLevel: 9 }).toBuffer(), kind }
+      : { bytes: await resized.jpeg({ quality: 85 }).toBuffer(), kind: 'jpg' };
+    return big || made.bytes.length < bytes.length ? made : { bytes, kind };
+  } catch {
+    return { bytes, kind };
+  }
+}
+
 export async function saveImage(store: ContentStore, folder: string, filename: string, bytes: Uint8Array, area: 'posts' | 'ideas' = 'posts'): Promise<string> {
   if (bytes.length === 0) throw new Error('the file is empty');
   const kind = sniff(bytes);
@@ -47,13 +69,14 @@ export async function saveImage(store: ContentStore, folder: string, filename: s
   const limit = kind === 'mp4' ? MAX_VIDEO_BYTES : kind === 'pdf' ? MAX_DOCUMENT_BYTES : MAX_IMAGE_BYTES;
   if (bytes.length > limit) throw new Error(kind === 'mp4' ? 'the video is over 100 MB' : kind === 'pdf' ? 'the PDF is over 50 MB' : 'the image is over 10 MB');
   if (!kind) throw new Error(startsWith(bytes, [0x66, 0x74, 0x79, 0x70, 0x71, 0x74, 0x20, 0x20], 4) ? 'a QuickTime (.mov) video must be converted to MP4 first' : 'only JPEG, PNG, GIF and WebP images, MP4 videos and PDF files are accepted');
+  const { bytes: kept, kind: type } = kind === 'pdf' || kind === 'mp4' ? { bytes, kind } : await shrink(bytes, kind);
   const cleaned = tidyName(filename);
   if (!SAFE_NAME.test(cleaned)) throw new Error('the file name is not usable');
   const dot = cleaned.lastIndexOf('.');
   const stem = cleaned.slice(0, dot);
-  const extension = kind === 'jpg' ? (/\.jpe?g$/i.test(cleaned) ? cleaned.slice(dot + 1) : 'jpg') : kind;
+  const extension = type === 'jpg' ? (/\.jpe?g$/i.test(cleaned) ? cleaned.slice(dot + 1) : 'jpg') : type;
   const taken = new Set(await store.list(`${area}/${folder}`));
-  const hash = digest(bytes);
+  const hash = digest(kept);
   for (let n = 1; n < 100; n++) {
     const candidate = n === 1 ? `${stem}.${extension}` : `${stem}-${n}.${extension}`;
     if (taken.has(candidate)) {
@@ -61,7 +84,7 @@ export async function saveImage(store: ContentStore, folder: string, filename: s
       if (existing && digest(existing) === hash) return candidate;
       continue;
     }
-    await store.writeFile(`${area}/${folder}/${candidate}`, bytes);
+    await store.writeFile(`${area}/${folder}/${candidate}`, kept);
     return candidate;
   }
   throw new Error('too many files with that name');
