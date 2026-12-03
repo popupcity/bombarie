@@ -78,7 +78,7 @@ async function comment(context: SendContext, headers: Record<string, string>, ow
   const who = (): { by?: string[] } => (by.some(Boolean) ? { by } : {});
   const untagged: string[] = [];
   let sent = 0;
-  const told = (): string[] => (untagged.length > 0 ? [`posted without tags or a picture, LinkedIn refused them: ${untagged.join(', ')}`] : []);
+  const told = (): string[] => (untagged.length > 0 ? [`posted without tags or a picture, LinkedIn refused them: ${untagged.join('; ')}`] : []);
   for (const [index, text] of texts.entries()) {
     const number = offset + index + 1;
     const other = authors.by?.[index] ?? '';
@@ -99,10 +99,12 @@ async function comment(context: SendContext, headers: Record<string, string>, ow
       let res: Response | undefined;
       if (attributes.length > 0 || image) {
         res = await post(TAGGED_COMMENTS, own, { text, ...(attributes.length > 0 && { attributes }) }, image ? { content: [{ entity: { image } }] } : {}).catch((err: unknown) => {
-          if (err instanceof ProviderError && (err.code === 'invalid' || err.code === 'auth')) return undefined;
+          if (err instanceof ProviderError && (err.code === 'invalid' || err.code === 'auth')) {
+            untagged.push(err.message);
+            return undefined;
+          }
           throw err;
         });
-        if (!res) untagged.push(`reply ${number}`);
       }
       res ??= await post(COMMENTS, oldStyle(own), { text });
       const data = (await res.json().catch(() => ({}))) as { id?: unknown };
