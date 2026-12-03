@@ -6,8 +6,8 @@ import { CHALLENGE_COOKIE, passkeyOwner, passkeys, secret, startSession, users }
 import { root } from '../../lib/data.ts';
 
 export const POST: APIRoute = async ({ url, cookies, request }) => {
-  const { invite, setup, timezone, response } = (await request.json()) as { invite?: string; setup?: string; timezone?: string; response: Parameters<typeof finishRegistration>[2] };
-  const owner = await passkeyOwner(cookies, { invite, setup });
+  const { invite, setup, recover, timezone, response } = (await request.json()) as { invite?: string; setup?: string; recover?: { name: string; code: string }; timezone?: string; response: Parameters<typeof finishRegistration>[2] };
+  const owner = await passkeyOwner(cookies, { invite, setup, recover });
   const challenge = cookies.get(CHALLENGE_COOKIE)?.value;
   cookies.delete(CHALLENGE_COOKIE, { path: '/' });
   if (!owner) return Response.json({ error: 'This link no longer works.' }, { status: 401 });
@@ -19,6 +19,6 @@ export const POST: APIRoute = async ({ url, cookies, request }) => {
     await writeUsers(appsPath(), { ...(await users()), [owner.name]: 'admin' });
   }
   await writePasskeys(appsPath(), { ...known, [owner.name]: { ...known[owner.name], [made.id]: made.passkey } });
-  if (invite || owner.first) startSession(cookies, owner.name, url, request);
+  if (invite || recover || owner.first) startSession(cookies, owner.name, url, request);
   return Response.json({ ok: true });
 };

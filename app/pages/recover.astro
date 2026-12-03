@@ -1,0 +1,68 @@
+---
+import AppHead from '../components/AppHead.astro';
+import Alert from '@popupcity/ui/src/components/Alert.astro';
+import Button from '@popupcity/ui/src/components/Button.astro';
+import Heading from '@popupcity/ui/src/components/Heading.astro';
+import Text from '@popupcity/ui/src/components/Text.astro';
+import { sameCode } from '../../src/auth.ts';
+import Wordmark from '../components/Wordmark.astro';
+import Logo from '../components/Logo.astro';
+import { RECOVERY, users } from '../lib/auth.ts';
+import { brandName, HTML_CLASS, SCHEME_COOKIE, schemeOf } from '../lib/ui.ts';
+import '../styles/global.css';
+
+const code = Astro.url.searchParams.get('c') ?? '';
+const valid = sameCode(RECOVERY, code);
+const names = valid ? Object.keys(await users()).sort((a, b) => a.localeCompare(b)) : [];
+---
+
+<!doctype html>
+<html lang="en" data-theme="social" data-scheme={schemeOf(Astro.cookies.get(SCHEME_COOKIE)?.value)} class={HTML_CLASS}>
+  <head>
+    <AppHead />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Recover — {brandName}</title>
+  </head>
+  <body>
+    <main class="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-8 px-4">
+      <Heading variant="page" as="h1" aria-label={brandName} class="flex items-center gap-3"><Logo class="size-10" /><Wordmark /></Heading>
+      {
+        valid ? (
+          <>
+            <Text variant="body">Who are you?</Text>
+            <ul class="flex flex-col gap-2" data-recover={code}>
+              {names.map((name) => (
+                <li>
+                  <Button type="button" variant="outline" data-name={name} class="w-full">{name}</Button>
+                </li>
+              ))}
+            </ul>
+            <Alert variant="plain" id="passkey-error" hidden />
+          </>
+        ) : (
+          <Text variant="body" class="text-ink-soft">This link no longer works. Restart the container for a new one.</Text>
+        )
+      }
+    </main>
+  </body>
+  <script>
+    import '../scripts/pending.ts';
+    import { reason, register } from '../scripts/passkey.ts';
+
+    const list = document.querySelector<HTMLElement>('[data-recover]');
+    const error = document.getElementById('passkey-error');
+    list?.addEventListener('click', (event) => {
+      const button = (event.target as Element).closest<HTMLButtonElement>('[data-name]');
+      if (!button || !list.dataset.recover) return;
+      if (error) error.hidden = true;
+      register({ recover: { name: button.dataset.name ?? '', code: list.dataset.recover } }).then(
+        () => location.assign('/'),
+        (err) => {
+          if (!error) return;
+          error.textContent = reason(err);
+          error.hidden = false;
+        }
+      );
+    });
+  </script>
+</html>

@@ -31,3 +31,12 @@ test('a signed payload is read back until it expires and only for its secret', a
   assert.equal(readPayload('other', token, now), null);
   assert.equal(readPayload('secret', `${token}x`, now), null);
 });
+
+test('a recovery code matches only itself', async () => {
+  const { sameCode } = await import('./auth.ts');
+  assert.equal(sameCode('abc123', 'abc123'), true);
+  assert.equal(sameCode('abc123', 'abc124'), false);
+  assert.equal(sameCode('abc123', 'abc12'), false);
+  assert.equal(sameCode('abc123', undefined), false);
+  assert.equal(sameCode('', ''), false);
+});

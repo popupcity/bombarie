@@ -1,5 +1,11 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
+export function sameCode(known: string, given: string | null | undefined): boolean {
+  const a = Buffer.from(known);
+  const b = Buffer.from(given ?? '');
+  return a.length > 0 && a.length === b.length && timingSafeEqual(a, b);
+}
+
 export const SESSION_DAYS = 30;
 
 const mac = (secret: string, text: string): string => createHmac('sha256', secret).update(text).digest('hex');

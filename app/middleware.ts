@@ -1,5 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
-import { COOKIE, installed, OPEN, required, signedInAs, users } from './lib/auth.ts';
+import { COOKIE, installed, OPEN, RECOVERY, required, signedInAs, users } from './lib/auth.ts';
 import { roleOf } from '../src/users.ts';
 import { ensureScheduler } from './lib/scheduler.ts';
 import { registerWebhook } from '../src/telegram-intake.ts';
@@ -8,6 +8,7 @@ import { applyZone } from '../src/settings.ts';
 import { root } from './lib/data.ts';
 
 let registered = false;
+let announced = false;
 
 export const onRequest = defineMiddleware(async (context, next) => {
   applyZone(root);
@@ -16,6 +17,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
     registered = true;
     const telegram = await telegramOf();
     if (telegram) void registerWebhook(telegram.token, context.url.origin);
+  }
+  if (!announced) {
+    announced = true;
+    console.log(`Recovery link: ${context.url.origin}/recover?c=${RECOVERY}`);
   }
   const { pathname } = context.url;
   if (OPEN.some((open) => pathname === open || (open.endsWith('/') && pathname.startsWith(open)))) return next();

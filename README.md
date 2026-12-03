@@ -63,6 +63,8 @@ docker compose up -d
 
 Open the address within 15 minutes. Bombarie asks for a name and a time zone, and makes a passkey on your device: you are the first admin. Admins add everyone else in Settings and send each person an invite link. If nobody has set it up after 15 minutes, setup closes; restart the container to open it again.
 
+Lost every passkey? The container writes a recovery link to its log at start: `docker logs bombarie | grep Recovery`. Open it, pick your name and make a new passkey.
+
 Then use Add channel. The first channel creates `channels/channels.yml`. There is no `.env` to write; Telegram (reminders and ideas by message) is set on the Settings page, and so is your time zone.
 
 Optional environment variables in `docker-compose.yml`:

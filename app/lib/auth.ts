@@ -1,4 +1,5 @@
-import { issue, who } from '../../src/auth.ts';
+import { randomBytes } from 'node:crypto';
+import { issue, sameCode, who } from '../../src/auth.ts';
 import { appsPath, readPasskeys, readUsers, secretOf } from '../../src/secrets.ts';
 import type { AstroCookies } from 'astro';
 import { inviteName } from '../../src/passkeys.ts';
@@ -6,8 +7,9 @@ import { hasAdmin, roleOf, validName } from '../../src/users.ts';
 
 export const COOKIE = 'bombarie_session';
 export const CHALLENGE_COOKIE = 'bombarie_passkey';
-export const OPEN = ['/login', '/login/', '/join', '/passkey/', '/setup', '/public/', '/healthz', '/api/telegram'];
+export const OPEN = ['/login', '/login/', '/join', '/recover', '/passkey/', '/setup', '/public/', '/healthz', '/api/telegram'];
 
+export const RECOVERY = randomBytes(16).toString('hex');
 const STARTED = Date.now();
 export const setupOpen = (): boolean => Date.now() - STARTED < 15 * 60_000;
 
@@ -30,8 +32,9 @@ export const required = async (): Promise<boolean> => import.meta.env.PROD || (a
 export const sessionToken = (name: string, now = new Date()): string => issue(secretOf(appsPath()), name, now);
 export const signedInAs = (cookie: string | undefined, now = new Date()): string | null => who(secretOf(appsPath()), cookie, now);
 
-export async function passkeyOwner(cookies: AstroCookies, input: { invite?: string; setup?: string }): Promise<{ name: string; first: boolean } | null> {
+export async function passkeyOwner(cookies: AstroCookies, input: { invite?: string; setup?: string; recover?: { name: string; code: string } }): Promise<{ name: string; first: boolean } | null> {
   const known = await users();
+  if (input.recover) return sameCode(RECOVERY, input.recover.code) && roleOf(known, input.recover.name) ? { name: input.recover.name, first: false } : null;
   if (input.setup !== undefined) return !hasAdmin(known) && setupOpen() && validName(input.setup) ? { name: input.setup, first: true } : null;
   const name = input.invite ? inviteName(secret(), input.invite, await passkeys(), new Date()) : signedInAs(cookies.get(COOKIE)?.value);
   return name && roleOf(known, name) ? { name, first: false } : null;

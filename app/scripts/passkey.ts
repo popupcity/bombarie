@@ -12,7 +12,7 @@ export async function signIn(): Promise<void> {
   await post('/login/passkey/verify', { response: await startAuthentication({ optionsJSON }) });
 }
 
-export async function register(who: { invite?: string; setup?: string; timezone?: string } = {}): Promise<void> {
+export async function register(who: { invite?: string; setup?: string; recover?: { name: string; code: string }; timezone?: string } = {}): Promise<void> {
   const optionsJSON = (await post('/passkey/options', who)) as Parameters<typeof startRegistration>[0]['optionsJSON'];
   await post('/passkey/verify', { ...who, response: await startRegistration({ optionsJSON }) });
 }
