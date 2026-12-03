@@ -22,3 +22,12 @@ test('a missing, cut or tampered cookie is refused, and the name cannot be swapp
   assert.equal(who('secret', `${name}.${Number(expires) + 1}.${signature}`, now), null);
   assert.equal(who('secret', `${name}.${expires}.${signature.slice(1)}`, now), null);
 });
+
+test('a signed payload is read back until it expires and only for its secret', async () => {
+  const { readPayload, signPayload } = await import('./auth.ts');
+  const token = signPayload('secret', 'invite:anna:0', 60, now);
+  assert.equal(readPayload('secret', token, now), 'invite:anna:0');
+  assert.equal(readPayload('secret', token, new Date(now.getTime() + 61 * 60_000)), null);
+  assert.equal(readPayload('other', token, now), null);
+  assert.equal(readPayload('secret', `${token}x`, now), null);
+});

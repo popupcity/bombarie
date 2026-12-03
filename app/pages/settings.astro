@@ -6,7 +6,7 @@ import Card from '@popupcity/ui/src/components/Card.astro';
 import Icon from '@popupcity/ui/src/components/Icon.astro';
 import Input from '@popupcity/ui/src/components/Input.astro';
 import Text from '@popupcity/ui/src/components/Text.astro';
-import { githubName } from '../../src/github-login.ts';
+import { invite } from '../../src/passkeys.ts';
 import { appsPath, readSetting, writeSetting, writeUsers } from '../../src/secrets.ts';
 import { registerWebhook } from '../../src/telegram-intake.ts';
 import { sentence } from '../../src/text.ts';
@@ -24,7 +24,7 @@ import ZoneSelect from '../components/ZoneSelect.astro';
 import Heading from '@popupcity/ui/src/components/Heading.astro';
 import { githubAvatar } from '../lib/ui.ts';
 import Shell from '../layouts/Shell.astro';
-import { users } from '../lib/auth.ts';
+import { passkeys, secret, users } from '../lib/auth.ts';
 import { root } from '../lib/data.ts';
 import { setOutcome, takeOutcome } from '../lib/connect.ts';
 
@@ -32,6 +32,8 @@ const actor = Astro.locals.user ?? '';
 if (Astro.locals.role !== 'admin') return Astro.redirect('/');
 
 let error = '';
+let inviteLink = '';
+let inviteFor = '';
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   try {
@@ -49,15 +51,19 @@ if (Astro.request.method === 'POST') {
     } else {
       const typed = String(form.get('name') ?? '').trim();
       const role = form.get('remove') !== null ? null : (String(form.get('role') ?? 'member') as Role);
-      await writeUsers(appsPath(), change(await users(), actor, form.has('add') ? await githubName(typed) : typed, role));
+      if (form.has('invite')) {
+        inviteLink = `${Astro.url.origin}/join?t=${invite(secret(), typed, await passkeys(), new Date())}`;
+        inviteFor = typed;
+      } else await writeUsers(appsPath(), change(await users(), actor, typed, role));
     }
-    return Astro.redirect('/settings', 303);
+    if (!inviteLink) return Astro.redirect('/settings', 303);
   } catch (err) {
     error = sentence(err instanceof Error ? err.message : String(err));
   }
 }
 const outcome = takeOutcome();
 const toast = outcome?.name === 'settings' ? { tone: outcome.ok ? 'ok' : 'bad', text: sentence(outcome.message) } : null;
+const owned = await passkeys();
 const list = Object.entries(await users()).sort(([a], [b]) => a.localeCompare(b));
 const token = (await readSetting(appsPath(), 'telegramToken')) ?? '';
 const chat = (await readSetting(appsPath(), 'telegramChat')) ?? '';
@@ -75,15 +81,25 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
       <Section title="Users">
         <div class="grid gap-4 md:gap-8 lg:grid-cols-3">
           <div class="flex flex-col gap-4 lg:col-span-2">
+          {
+            inviteLink && (
+              <Card class="flex flex-col gap-2">
+                <Text variant="small" class="text-ink-soft">Link for {inviteFor}. One hour, one use.</Text>
+                <Input id="invite-link" label="Invite link" value={inviteLink} readonly onfocus="this.select()" />
+              </Card>
+            )
+          }
           <ul class="flex flex-col gap-4">
             {
               list.map(([name, role]) => (
                 <Card as="li" class="flex items-center gap-4">
                   <img src={githubAvatar(name)} alt="" class="size-8 rounded-lg" />
                   <Text class="min-w-0 flex-1 truncate">{name}</Text>
+                  {!owned[name] && <Text variant="fine" class="text-ink-soft">No passkey</Text>}
                   <form method="post" class="flex items-center gap-3">
                     <input type="hidden" name="name" value={name} />
                     <ChoiceMenu id={`role-${name}`} submit disableActive label={cap(role)} tone={tone[role] ?? 'ink'} options={[...roles.map(([value, text]) => ({ label: cap(value), text, active: role === value, attrs: { name: 'role', value } }))]} />
+                    <Button type="submit" name="invite" value="1" variant="outline" size="sm">Invite link</Button>
                     <TrashButton type="submit" name="remove" value="1" label={`Remove ${name}`} title="Remove" />
                   </form>
                 </Card>
@@ -92,7 +108,7 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
           </ul>
           <Card as="form" id="add-user" method="post" hidden class="flex items-center gap-3 data-[open]:flex">
             <input type="hidden" name="add" value="1" />
-            <Input id="name" name="name" label="GitHub username" placeholder="GitHub username" required autocomplete="off" />
+            <Input id="name" name="name" label="Name" placeholder="Name" required autocomplete="off" />
             <Button type="submit">Add</Button>
           </Card>
           <div><Button id="add-user-open" type="button" variant="outline"><Icon name="plus" weight="bold" />Add user</Button></div>

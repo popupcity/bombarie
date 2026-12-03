@@ -151,3 +151,19 @@ export async function readUsers(path: string): Promise<Record<string, string>> {
 export async function writeUsers(path: string, users: Record<string, string>): Promise<void> {
   await writePrivate(path, { ...(await readPrivate(path)), users });
 }
+
+export interface Passkey {
+  key: string;
+  counter: number;
+  transports?: string[];
+}
+
+export type Passkeys = Record<string, Record<string, Passkey>>;
+
+export async function readPasskeys(path: string): Promise<Passkeys> {
+  return ((await readPrivate(path)).passkeys ?? {}) as unknown as Passkeys;
+}
+
+export async function writePasskeys(path: string, passkeys: Passkeys): Promise<void> {
+  await writePrivate(path, { ...(await readPrivate(path)), passkeys });
+}

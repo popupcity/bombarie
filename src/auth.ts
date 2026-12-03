@@ -17,3 +17,20 @@ export function who(secret: string, token: string | undefined, now: Date): strin
   if (name === '' || given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
   return Number(expires) > now.getTime() ? name : null;
 }
+
+const encode = (text: string): string => Buffer.from(text).toString('base64url');
+
+export function signPayload(secret: string, payload: string, minutes: number, now: Date): string {
+  const body = encode(payload);
+  const expires = now.getTime() + minutes * 60_000;
+  return `${body}.${expires}.${mac(secret, `${body}.${expires}`)}`;
+}
+
+export function readPayload(secret: string, token: string | undefined, now: Date): string | null {
+  if (!token) return null;
+  const [body = '', expires = '', signature = ''] = token.split('.');
+  const expected = Buffer.from(mac(secret, `${body}.${expires}`));
+  const given = Buffer.from(signature);
+  if (body === '' || given.length !== expected.length || !timingSafeEqual(given, expected)) return null;
+  return Number(expires) > now.getTime() ? Buffer.from(body, 'base64url').toString() : null;
+}

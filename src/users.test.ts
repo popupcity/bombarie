@@ -21,11 +21,11 @@ test('a member cannot change anyone', () => {
   assert.throws(() => change(users, 'joop', 'x', 'member'), /only an admin/);
 });
 
-test('the last admin stays, and a name must be a GitHub name', () => {
+test('the last admin stays, and a name has letters, numbers and hyphens', () => {
   const alone = { jeroen: 'admin', joop: 'member' };
   assert.throws(() => change(alone, 'jeroen', 'jeroen', 'member'), /keep at least one admin/);
   assert.throws(() => change(alone, 'jeroen', 'jeroen', null), /keep at least one admin/);
   assert.equal('anna' in change(users, 'jeroen', 'anna', null), false);
-  assert.throws(() => change(users, 'jeroen', 'not a name', 'member'), /not a GitHub name/);
-  assert.throws(() => change(users, 'jeroen', '-bad', 'member'), /not a GitHub name/);
+  assert.throws(() => change(users, 'jeroen', 'not a name', 'member'), /letters, numbers and hyphens/);
+  assert.throws(() => change(users, 'jeroen', '-bad', 'member'), /letters, numbers and hyphens/);
 });

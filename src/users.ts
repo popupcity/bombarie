@@ -12,7 +12,7 @@ export const hasAdmin = (users: Users): boolean => Object.values(users).includes
 
 export function change(users: Users, actor: string, name: string, role: Role | null): Users {
   if (roleOf(users, actor) !== 'admin') throw new Error('only an admin can change users');
-  if (!NAME.test(name)) throw new Error('that is not a GitHub name');
+  if (!NAME.test(name)) throw new Error('a name has letters, numbers and hyphens');
   const known = nameIn(users, name) ?? name;
   if (users[known] === 'admin' && role !== 'admin' && Object.values(users).filter((each) => each === 'admin').length === 1) throw new Error('keep at least one admin');
   const next = { ...users };

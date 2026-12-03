@@ -34,9 +34,23 @@ const schemes = [
       user && (
         <>
           <hr class="-mx-2 my-2 border-line" />
+          <button type="button" id="add-passkey" class={MENU_ITEM}>Add passkey</button>
           <a href="/logout" class={MENU_ITEM}>Sign out</a>
         </>
       )
     }
   </div>
 </div>
+
+<script>
+  import { reason, register } from '../scripts/passkey.ts';
+  import { toast } from '../scripts/toast.ts';
+
+  document.getElementById('add-passkey')?.addEventListener('click', () => {
+    document.getElementById('account-menu')?.hidePopover();
+    register().then(
+      () => toast('Passkey added.', 'ok'),
+      (err) => toast(reason(err), 'bad')
+    );
+  });
+</script>
