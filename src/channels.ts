@@ -196,6 +196,16 @@ export function channelInfos(channels: Channels): ChannelInfo[] {
   return infos.sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }) || PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform));
 }
 
+export function groupByLabel<T extends { label: string; avatar?: string | undefined }>(items: T[]): { label: string; avatar: string | undefined; channels: T[] }[] {
+  const groups: { label: string; avatar: string | undefined; channels: T[] }[] = [];
+  for (const item of items) {
+    const found = groups.find((group) => group.label.toLowerCase() === item.label.toLowerCase());
+    if (found) found.channels.push(item);
+    else groups.push({ label: item.label, avatar: item.avatar, channels: [item] });
+  }
+  return groups;
+}
+
 export function resolveName(base: string, channels: Channels): { channel: string; type: string | null } | null {
   let best: string | null = null;
   for (const name of Object.keys(channels)) {

@@ -1,5 +1,5 @@
 import { graph } from './graph.ts';
-import { ProviderError, isVideo } from './types.ts';
+import { LINK_OR_PICTURES, ProviderError, isVideo } from './types.ts';
 import type { Channel, Credentials, Post, Provider, SendContext, SendResult } from './types.ts';
 
 export const MAX_CHARS = 63206;
@@ -32,7 +32,7 @@ export const facebook: Provider = {
     if (post.text === '' && post.images.length === 0) issues.push('post needs text or an image');
     if (post.images.some(isVideo)) issues.push('video is only supported on LinkedIn for now');
     if (post.text.length > MAX_CHARS) issues.push(`text is over ${MAX_CHARS} characters`);
-    if (post.link && post.images.length > 0) issues.push('a link and pictures cannot be combined; remove one');
+    if (post.link && post.images.length > 0) issues.push(LINK_OR_PICTURES);
     if (post.images.length > MAX_IMAGES) issues.push(`more than ${MAX_IMAGES} images`);
     for (const image of post.images) {
       if (!mimeOf(image)) issues.push(`"${image}" must be JPEG, PNG, GIF or WebP`);

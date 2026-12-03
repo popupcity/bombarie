@@ -2,6 +2,7 @@
 import Text from '@popupcity/ui/src/components/Text.astro';
 import Icon from '@popupcity/ui/src/components/Icon.astro';
 import type { IconName } from '@popupcity/ui/src/components/icons.ts';
+import { takesLink } from '../../src/types.ts';
 import type { Platform } from '../../src/types.ts';
 import { segmentLook } from '../lib/ui.ts';
 import LinkCard from './LinkCard.astro';
@@ -127,7 +128,7 @@ const actions = platform === 'substack' && type !== 'note' ? [] : (ACTIONS[platf
       <ul id="preview-images" class={feedImages} hidden={images.length === 0}>
         {images.map((name) => <li><img data-photo src={picture(name)} alt="" class="transition-opacity block h-auto w-full object-cover" /></li>)}
       </ul>
-      {(platform === 'facebook' || platform === 'threads' || platform === 'bluesky') && type !== 'story' && (
+      {takesLink(platform, type ?? null) && (
         <LinkCard link={link} stacked />
       )}
       <footer class="flex items-center justify-between border-t border-line pt-3">

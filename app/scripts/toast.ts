@@ -49,7 +49,7 @@ export function toast(text: string, tone: Tone = 'ok'): void {
   setTimeout(() => dismiss(item), LIFETIME[tone]);
 }
 
-const KEPT = 'social:toast';
+const KEPT = 'bombarie:toast';
 
 export function toastAfterReload(text: string, tone: Tone): void {
   sessionStorage.setItem(KEPT, JSON.stringify({ text, tone }));

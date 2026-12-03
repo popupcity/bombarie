@@ -11,7 +11,7 @@ import type { OnlineDay } from './online.ts';
 import { ymd } from './time.ts';
 import { ProviderError } from './types.ts';
 import type { Credentials, Platform, SendContext } from './types.ts';
-import { readPublic } from './bluesky.ts';
+import { profileUrl, readPublic } from './bluesky.ts';
 import { collectUmami } from './umami.ts';
 
 const THREADS_NUMBERS = ['views', 'likes', 'replies', 'reposts', 'quotes', 'shares'];
@@ -218,7 +218,7 @@ export async function collectBluesky(root: string, channel: string, credentials:
     const answer = await readPublic(fetchImpl, 'Bluesky statistics', 'app.bsky.feed.getAuthorFeed', { actor, filter: 'posts_no_replies', limit: '100', ...(cursor && { cursor }) });
     for (const { post, reason } of (answer.feed ?? []) as Entry[]) {
       if (reason || !post.record.createdAt) continue;
-      rows.push({ date: post.record.createdAt, url: `https://bsky.app/profile/${post.author.handle}/post/${post.uri.split('/').at(-1)}`, type: 'post', text: firstLine(post.record.text), likes: String(post.likeCount ?? 0), replies: String(post.replyCount ?? 0), reposts: String(post.repostCount ?? 0), quotes: String(post.quoteCount ?? 0), updated: ymd(now) });
+      rows.push({ date: post.record.createdAt, url: profileUrl(post.author.handle, post.uri), type: 'post', text: firstLine(post.record.text), likes: String(post.likeCount ?? 0), replies: String(post.replyCount ?? 0), reposts: String(post.repostCount ?? 0), quotes: String(post.quoteCount ?? 0), updated: ymd(now) });
     }
     cursor = typeof answer.cursor === 'string' ? answer.cursor : undefined;
     if (!cursor) break;

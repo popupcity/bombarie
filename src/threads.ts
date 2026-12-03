@@ -2,7 +2,7 @@ import { storeAvatar } from './avatars.ts';
 import { setChannelField } from './channels.ts';
 import { THREADS_GRAPH, graph } from './graph.ts';
 import { readTokens, writeToken } from './secrets.ts';
-import { ProviderError, isDocument, isVideo } from './types.ts';
+import { LINK_OR_PICTURES, ProviderError, isDocument, isVideo } from './types.ts';
 import type { Channel, Credentials, Post, Provider, ReplyResult, SendContext, SendResult } from './types.ts';
 
 export const MAX_CHARS = 500;
@@ -60,7 +60,7 @@ export const threads: Provider = {
     if (post.images.some(isDocument)) issues.push('Threads does not take a PDF');
     const videos = post.images.filter(isVideo);
     if (videos.length > 1 || (videos.length === 1 && post.images.length > 1)) issues.push('a video cannot be combined with other files; use one video or only images');
-    if (post.link && post.images.length > 0) issues.push('a link and pictures cannot be combined; remove one');
+    if (post.link && post.images.length > 0) issues.push(LINK_OR_PICTURES);
     if (post.images.length > MAX_ITEMS) issues.push(`more than ${MAX_ITEMS} images`);
     if (post.type === 'story') issues.push('Threads has no stories');
     const replies = post.replies ?? [];

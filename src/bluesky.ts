@@ -4,12 +4,12 @@ import { setChannelField } from './channels.ts';
 import { fetchPreview } from './link-preview.ts';
 import { graphemeCount } from './preview.ts';
 import { writeToken } from './secrets.ts';
-import { ProviderError, isDocument, isVideo } from './types.ts';
+import { LINK_OR_PICTURES, ProviderError, isDocument, isVideo } from './types.ts';
 import type { Channel, Credentials, Post, Provider, ReplyResult, SendContext, SendResult } from './types.ts';
 
-export const BLUESKY_HOST = 'https://bsky.social';
+const BLUESKY_HOST = 'https://bsky.social';
 const PUBLIC_HOST = 'https://public.api.bsky.app';
-export const MAX_GRAPHEMES = 300;
+const MAX_GRAPHEMES = 300;
 const MAX_BYTES = 3000;
 const MAX_IMAGES = 4;
 const MAX_REPLIES = 20;
@@ -198,7 +198,7 @@ export const bluesky: Provider = {
     if (bytes.encode(post.text).length > MAX_BYTES) issues.push(`text is over ${MAX_BYTES} bytes`);
     if (post.images.some(isDocument)) issues.push('Bluesky does not take a PDF');
     if (post.images.some(isVideo)) issues.push('video on Bluesky is not built yet');
-    if (post.link && post.images.length > 0) issues.push('a link and pictures cannot be combined; remove one');
+    if (post.link && post.images.length > 0) issues.push(LINK_OR_PICTURES);
     if (post.images.length > MAX_IMAGES) issues.push(`more than ${MAX_IMAGES} images`);
     if (post.type === 'story') issues.push('Bluesky has no stories');
     const replies = post.replies ?? [];

@@ -3,7 +3,7 @@ import Button from '@popupcity/ui/src/components/Button.astro';
 import Card from '@popupcity/ui/src/components/Card.astro';
 import Heading from '@popupcity/ui/src/components/Heading.astro';
 import Text from '@popupcity/ui/src/components/Text.astro';
-import { PLATFORMS, channelInfos, loadChannels } from '../../src/channels.ts';
+import { PLATFORMS, channelInfos, groupByLabel, loadChannels } from '../../src/channels.ts';
 import { asStories, storyViews, METRICS, SORTS, UNITS, grouped, timeline, before, dailyOf, passedOn, passedOnLine, followerLine, followersOf, metricOf, momentsOf, othersShare, rangeOf, scale, since, sortOf, summed, topPosts, viewTotal, referrersOf } from '../../src/insights.ts';
 import type { Daily, Metric, Range, Sort } from '../../src/insights.ts';
 import { readPosts } from '../../src/posts.ts';
@@ -36,7 +36,11 @@ const SOURCES_SHOWN = 8;
 const VIEW_COOKIE = 'bombarie_stats_view';
 const now = new Date();
 const asked = Astro.url.searchParams;
-const query = asked.size > 0 ? asked : new URLSearchParams(Astro.cookies.get(VIEW_COOKIE)?.value);
+if (asked.has('range')) {
+  Astro.cookies.set(VIEW_COOKIE, asked.toString(), { path: '/', maxAge: 31_536_000, sameSite: 'lax' });
+  return Astro.redirect('/stats', 303);
+}
+const query = new URLSearchParams(Astro.cookies.get(VIEW_COOKIE)?.value);
 const range = rangeOf(query.get('range'));
 const sort = sortOf(query.get('sort'));
 const shown = Math.max(Number(query.get('top')) || PAGE, PAGE);
@@ -57,7 +61,10 @@ const websites = channelInfos(channels)
   .map((info) => ({ info, referrers: readStats(root, info.name, 'referrers') }))
   .filter((site) => site.referrers.length > 0);
 const toggles = [...measured, ...websites].map((channel) => channel.info);
-const hidden = new Set((query.get('hide') ?? '').split(',').filter((name) => toggles.some((info) => info.name === name)));
+const single = new Set((query.get('hide') ?? '').split(',').filter((name) => toggles.some((info) => info.name === name)));
+const companyKey = (label: string): string => label.toLowerCase().replaceAll(',', ' ');
+const off = new Set((query.get('off') ?? '').split(',').filter((key) => toggles.some((info) => companyKey(info.label) === key)));
+const hidden = new Set([...single, ...toggles.filter((info) => off.has(companyKey(info.label))).map((info) => info.name)]);
 const colours = channelColours(channelInfos(channels));
 const colourOf = (channel: string): string => colours.get(channel)!.fill;
 const picked = measured.filter((channel) => !hidden.has(channel.info.name));
@@ -135,6 +142,7 @@ const courseOf = (place: string) => {
     })
   };
 };
+const companies = groupByLabel(toggles);
 const infoOf = new Map(toggles.map((info) => [info.name, info]));
 
 const made = new Map<string, { href: string; text: string; image?: string }>();
@@ -156,11 +164,12 @@ if (unit === 'day') {
 
 const marks = [...posted].map(([day, posts]) => ({ date: day, fills: posts.map((post) => colourOf(post.channel)), said: `${posts.length === 1 ? '1 post' : `${posts.length} posts`} on ${shortDay(day, now)}`, opens: `posts-${day}` }));
 
-const href = (change: { range?: Range; hide?: string[]; metric?: Metric; sort?: Sort; top?: number; audience?: PlaceKind; places?: number; tags?: number }): string => {
-  const next = { range, hide: [...hidden], metric, sort, top: 0, audience: where, places: 0, tags: 0, ...change };
+const href = (change: { range?: Range; hide?: string[]; off?: string[]; metric?: Metric; sort?: Sort; top?: number; audience?: PlaceKind; places?: number; tags?: number }): string => {
+  const next = { range, hide: [...single], off: [...off], metric, sort, top: 0, audience: where, places: 0, tags: 0, ...change };
   const params = new URLSearchParams();
   params.set('range', next.range);
   if (next.hide.length > 0) params.set('hide', next.hide.join(','));
+  if (next.off.length > 0) params.set('off', next.off.join(','));
   if (next.metric !== 'views') params.set('metric', next.metric);
   if (next.sort !== 'views') params.set('sort', next.sort);
   if (next.top > PAGE) params.set('top', String(next.top));
@@ -169,7 +178,6 @@ const href = (change: { range?: Range; hide?: string[]; metric?: Metric; sort?: 
   if (next.tags > PAGE) params.set('tags', String(next.tags));
   return `/stats?${params.toString().replaceAll('%2C', ',')}`;
 };
-if (asked.size > 0) Astro.cookies.set(VIEW_COOKIE, new URL(href({}), Astro.url).searchParams.toString(), { path: '/', maxAge: 31_536_000, sameSite: 'lax' });
 
 const RANGE_LABELS: Record<Range, string> = { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year', all: 'All time' };
 const SORT_LABELS: Record<Sort, string> = { views: 'Views', shared: 'Shares', likes: 'Likes', replies: 'Replies', follows: 'Follows' };
@@ -219,10 +227,20 @@ const ranking = {
       ) : (
         <div class="flex flex-col gap-4 md:gap-8">
           <nav aria-label="Channels" class="flex flex-wrap gap-3">
-            {toggles.map((info) => {
-            const off = hidden.has(info.name);
-            const named = `${info.label} on ${PLATFORM_LABEL[info.platform]}`;
-            return <ChannelChip channel={info} href={href({ hide: off ? [...hidden].filter((name) => name !== info.name) : [...hidden, info.name] })} said={`${off ? 'Show' : 'Hide'} ${named}`} active={!off} current="true" named={false} grey={off} />;
+            {companies.map((company) => {
+              const key = companyKey(company.label);
+              const on = !off.has(key);
+              return (
+                <div class="flex items-center gap-3 rounded-xl p-2 pl-4 ring-1 ring-line ring-inset">
+                  <a href={href({ off: on ? [...off, key] : [...off].filter((other) => other !== key) })} aria-label={`${on ? 'Hide' : 'Show'} ${company.label}`} class:list={['transition rounded-sm text-sm hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink', on ? 'text-ink' : 'text-ink-faint']}>{company.label}</a>
+                  {company.channels.map((info) => {
+                    const gone = hidden.has(info.name);
+                    const named = `${info.label} on ${PLATFORM_LABEL[info.platform]}`;
+                    const next = on ? { hide: single.has(info.name) ? [...single].filter((name) => name !== info.name) : [...single, info.name] } : { off: [...off].filter((other) => other !== key), hide: [...single].filter((name) => name !== info.name) };
+                    return <ChannelChip channel={info} href={href(next)} said={`${gone ? 'Show' : 'Hide'} ${named}`} active={!gone} current="true" named={false} grey={gone} />;
+                  })}
+                </div>
+              );
             })}
           </nav>
           {picked.length === 0 ? (

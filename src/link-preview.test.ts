@@ -4,8 +4,8 @@ import { fetchPreview, isPrivateAddress, readMeta } from './link-preview.ts';
 
 const page = '<html><head><title>Fallback</title><meta property="og:title" content="A &amp; B"><meta property="og:site_name" content="Example"><meta property="og:image" content="/pic.png"></head></html>';
 
-test('meta tags give the title, site and image, with entities decoded', () => {
-  assert.deepEqual(readMeta(page), { title: 'A & B', site: 'Example', image: '/pic.png' });
+test('meta tags give the title and image, with entities decoded', () => {
+  assert.deepEqual(readMeta(page), { title: 'A & B', image: '/pic.png' });
   assert.deepEqual(readMeta('<title> Just  a title </title>'), { title: 'Just a title' });
 });
 
@@ -14,16 +14,19 @@ test('private and local addresses are recognised', () => {
   for (const ip of ['8.8.8.8', '93.184.216.34', '172.32.0.1']) assert.equal(isPrivateAddress(ip), false, ip);
 });
 
-test('a preview carries the title, the site and the image of a public page', async () => {
+test('a preview carries the title and the image of a public page', async () => {
   const fetchImpl = (async (url: URL) => {
     if (String(url).endsWith('/pic.png')) return new Response(new Uint8Array([1, 2, 3]), { headers: { 'content-type': 'image/png' } });
     return new Response(page, { headers: { 'content-type': 'text/html' } });
   }) as unknown as typeof fetch;
   const preview = await fetchPreview('https://example.com/post', { fetch: fetchImpl, lookup: async () => ['93.184.216.34'] });
   assert.equal(preview?.title, 'A & B');
-  assert.equal(preview?.site, 'Example');
   assert.equal(preview?.image?.ext, 'png');
   assert.deepEqual([...(preview?.image?.bytes ?? [])], [1, 2, 3]);
+  assert.equal(preview?.imageUrl, 'https://example.com/pic.png');
+  const asked: string[] = [];
+  const lean = await fetchPreview('https://example.com/post', { fetch: ((url: URL) => (asked.push(String(url)), fetchImpl(url))) as unknown as typeof fetch, lookup: async () => ['93.184.216.34'], image: false });
+  assert.deepEqual([lean?.title, lean?.image, lean?.imageUrl, asked.length], ['A & B', undefined, 'https://example.com/pic.png', 1]);
 });
 
 test('an address that resolves to a private network is never requested', async () => {

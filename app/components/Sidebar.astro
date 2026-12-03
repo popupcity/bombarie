@@ -2,7 +2,7 @@
 import Heading from '@popupcity/ui/src/components/Heading.astro';
 import Button from '@popupcity/ui/src/components/Button.astro';
 import Icon from '@popupcity/ui/src/components/Icon.astro';
-import { channelInfos, loadChannels } from '../../src/channels.ts';
+import { channelInfos, groupByLabel, loadChannels } from '../../src/channels.ts';
 import { loadConnections, root } from '../lib/data.ts';
 import { RAIL_COOKIE, brandName, FADE_BELOW, QUIET } from '../lib/ui.ts';
 import NewPostMenu from './NewPostMenu.astro';
@@ -17,12 +17,7 @@ const path = Astro.url.pathname;
 const railed = Astro.cookies.get(RAIL_COOKIE)?.value === '1';
 const connections = await loadConnections();
 const channels = channelInfos(loadChannels(root)).map((channel) => ({ ...channel, ...(connections[channel.name] ? { problem: connections[channel.name]! } : {}) }));
-const groups: { label: string; avatar: string | undefined; channels: typeof channels }[] = [];
-for (const channel of channels) {
-  const found = groups.find((group) => group.label.toLowerCase() === channel.label.toLowerCase());
-  if (found) found.channels.push(channel);
-  else groups.push({ label: channel.label, avatar: channel.avatar, channels: [channel] });
-}
+const groups = groupByLabel(channels);
 const on = (prefix: string) => (prefix === '/' ? path === '/' : path === prefix || path.startsWith(`${prefix}/`));
 ---
 

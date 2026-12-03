@@ -1,22 +1,14 @@
 import './datepicker.ts';
 import './inplace.ts';
-import { brand, dotClass, dotTones, SWAPPED, VISIBLE_CHIPS } from '../lib/ui.ts';
+import { dotClass, dotTones, SWAPPED, VISIBLE_CHIPS } from '../lib/ui.ts';
 import { h } from './dom.ts';
 import { resize } from './motion.ts';
+import { companyOf, gone, namesOf, readHidden, readOff, save } from './filter.ts';
 
-const KEY = `${brand}:hidden`;
 const opened = new Set<string>();
 
-const read = (): Set<string> => {
-  try {
-    return new Set<string>(JSON.parse(localStorage.getItem(KEY) ?? '[]'));
-  } catch {
-    return new Set();
-  }
-};
-
 function apply() {
-  const hidden = read();
+  const hidden = gone();
   for (const button of document.querySelectorAll<HTMLElement>('[data-filter]')) {
     const off = hidden.has(button.dataset.filter ?? '');
     button.setAttribute('aria-pressed', String(!off));
@@ -57,20 +49,31 @@ function apply() {
 document.addEventListener('click', (event) => {
   const groupButton = (event.target as Element).closest<HTMLElement>('[data-filter-group]');
   if (groupButton) {
-    const names = (groupButton.dataset.filterGroup ?? '').split(',');
-    const hidden = read();
-    const anyShown = names.some((name) => !hidden.has(name));
-    for (const name of names) anyShown ? hidden.add(name) : hidden.delete(name);
-    localStorage.setItem(KEY, JSON.stringify([...hidden]));
+    const label = groupButton.dataset.label ?? '';
+    const hidden = readHidden();
+    const off = readOff();
+    const names = namesOf(groupButton);
+    const away = gone();
+    if (names.some((name) => !away.has(name))) off.add(label);
+    else {
+      off.delete(label);
+      for (const name of names) hidden.delete(name);
+    }
+    save(hidden, off);
     apply();
     return;
   }
   const button = (event.target as Element).closest<HTMLElement>('[data-filter]');
   if (!button) return;
-  const hidden = read();
+  const hidden = readHidden();
+  const off = readOff();
   const name = button.dataset.filter ?? '';
-  if (!hidden.delete(name)) hidden.add(name);
-  localStorage.setItem(KEY, JSON.stringify([...hidden]));
+  const company = companyOf(name);
+  if (company !== undefined && off.has(company)) {
+    off.delete(company);
+    hidden.delete(name);
+  } else if (!hidden.delete(name)) hidden.add(name);
+  save(hidden, off);
   apply();
 });
 

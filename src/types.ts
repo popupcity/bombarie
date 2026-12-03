@@ -14,6 +14,8 @@ export const coverLabel = (name: string): string => (mediaKind(name) === 'video'
 
 export const needsCover = (name: string): boolean => isDocument(name) || isVideo(name);
 
+export const takesLink = (platform: Platform, type: string | null): boolean => (platform === 'facebook' || platform === 'threads' || platform === 'bluesky') && type !== 'story';
+export const LINK_OR_PICTURES = 'a link and pictures cannot be combined; remove one';
 export const takesMedia = (platform: Platform, name: string): boolean => (platform === 'linkedin' ? true : platform === 'instagram' || platform === 'threads' || platform === 'x' || platform === 'substack' ? !isDocument(name) : !needsCover(name));
 
 export const FEED_ONLY: Platform[] = ['website'];

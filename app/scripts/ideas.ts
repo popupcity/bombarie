@@ -1,7 +1,7 @@
 import { SWAPPED } from '../lib/ui.ts';
 import './inplace.ts';
 
-const KEY = 'ideas-filter';
+const KEY = 'bombarie:ideas-filter';
 const MATCH: Record<string, string[]> = { open: ['new', 'approved'], approved: ['approved'], made: ['made'] };
 
 function apply(name = localStorage.getItem(KEY) ?? 'open') {

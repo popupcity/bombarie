@@ -7,7 +7,7 @@ import { removeUnusedFile } from '../../../src/media.ts';
 import { DELAYS, afterLabel, allMedia } from '../../../src/parts.ts';
 import ChannelChip from '../../components/ChannelChip.astro';
 import { isNotice } from '../../../src/state.ts';
-import { COMPOSE_URL, PLATFORM_LABEL, isMedia, takesMedia } from '../../../src/types.ts';
+import { COMPOSE_URL, PLATFORM_LABEL, isMedia, takesLink, takesMedia } from '../../../src/types.ts';
 import { dateLabel, postsNow } from '../../../src/plan.ts';
 import { clock, whenLabel, ymd } from '../../../src/time.ts';
 import Chip from '../../components/Chip.astro';
@@ -158,7 +158,7 @@ const accept = [IMAGES, pdfOk && 'application/pdf', videoOk && 'video/mp4'].filt
 const threaded = (variant.platform === 'threads' || variant.platform === 'linkedin' || variant.platform === 'bluesky') && variant.type !== 'story';
 const compose = variant.platform === 'substack' && variant.type === 'note' ? 'https://substack.com/notes' : COMPOSE_URL[variant.platform];
 const forcedManual = !isAutomatic(variant.platform);
-const linkable = (variant.platform === 'facebook' || variant.platform === 'threads' || variant.platform === 'bluesky') && variant.type !== 'story';
+const linkable = takesLink(variant.platform, variant.type);
 const copyText = manualNow && variant.type !== 'story';
 const shown = toEdit(fields.body, new Map(Object.entries(campaign.entities)));
 const instant = fields.ok && !planned && recorded === null && postsNow({ manual: manualNow, connected: !connections[variant.channel], date: fields.date, now: new Date() });

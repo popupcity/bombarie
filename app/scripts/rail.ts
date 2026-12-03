@@ -1,15 +1,12 @@
-import { brand, RAIL_COOKIE } from '../lib/ui.ts';
+import { RAIL_COOKIE } from '../lib/ui.ts';
+import { gone } from './filter.ts';
 
 const toggle = document.querySelector<HTMLButtonElement>('[data-rail-toggle]');
 const html = document.documentElement;
 
 function someHidden(): boolean {
-  try {
-    const hidden = new Set<string>(JSON.parse(localStorage.getItem(`${brand}:hidden`) ?? '[]'));
-    return [...document.querySelectorAll<HTMLElement>('[data-filter]')].some((filter) => hidden.has(filter.dataset.filter ?? ''));
-  } catch {
-    return false;
-  }
+  const hidden = gone();
+  return [...document.querySelectorAll<HTMLElement>('[data-filter]')].some((filter) => hidden.has(filter.dataset.filter ?? ''));
 }
 
 function paint(): void {

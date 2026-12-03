@@ -5,8 +5,7 @@ import { json } from '../../lib/data.ts';
 export const POST: APIRoute = async ({ request }) => {
   const { url = '' } = (await request.json().catch(() => ({}))) as { url?: string };
   if (!/^https?:\/\/\S+$/.test(String(url))) return json({ error: 'not a web address' }, 400);
-  const found = await fetchPreview(String(url));
+  const found = await fetchPreview(String(url), { image: false });
   if (!found) return json({ error: 'no preview' }, 404);
-  const { image: _image, ...card } = found;
-  return json(card);
+  return json(found);
 };

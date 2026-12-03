@@ -22,7 +22,7 @@ import { movable, moving } from './motion.ts';
 import { uploadTile } from './uploads.ts';
 import { toast, toastAfterReload, working } from './toast.ts';
 
-const MODE_KEY = 'editor:mode';
+const MODE_KEY = 'bombarie:editor-mode';
 const IMAGE_MIME = 'application/x-bombarie-image';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -46,7 +46,7 @@ function init(root: HTMLElement) {
   const manualOnly = root.dataset.manualOnly !== undefined;
   const byHand = (fields: Fields): boolean => fields.ok && (fields.manual || manualOnly || (connection !== '' && fields.status !== 'planned'));
   const api = `/api/posts/${encodeURIComponent(folder)}/${encodeURIComponent(variant)}`;
-  const draftKey = `draft:${folder}/${variant}`;
+  const draftKey = `bombarie:draft:${folder}/${variant}`;
   const entities: Entities = new Map(Object.entries(json<Record<string, Entity>>('entities', '{}')));
   let revision = root.dataset.revision ?? '';
   let due = root.dataset.due ?? '';
@@ -111,6 +111,11 @@ function init(root: HTMLElement) {
       return h('span', { class: look.class, 'data-tone': look.tone, title: segment.kind === 'plain' ? 'posted as plain text' : undefined }, segment.text);
     });
 
+  interface Found {
+    title?: string;
+    description?: string;
+    imageUrl?: string;
+  }
   let cardAsked = 0;
   const pictured = () => {
     const fields = readFields(raw);
@@ -131,7 +136,7 @@ function init(root: HTMLElement) {
     if (cards.length === 0 || !link) return;
     const address = link.value.trim();
     const valid = /^https?:\/\/\S+$/.test(address);
-    const fill = (found: { title?: string; site?: string; description?: string; imageUrl?: string }, host: string) => {
+    const fill = (found: Found, host: string) => {
       for (const card of cards) {
         card.dataset.valid = valid ? '1' : '';
         if (card instanceof HTMLAnchorElement && valid) card.href = address;
@@ -151,7 +156,7 @@ function init(root: HTMLElement) {
     const asked = ++cardAsked;
     const response = await fetch('/api/link-preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: address }) }).catch(() => null);
     if (!response?.ok || asked !== cardAsked) return;
-    fill((await response.json()) as { title?: string; site?: string; description?: string; imageUrl?: string }, host);
+    fill((await response.json()) as Found, host);
   }
 
   function renderPreview(result: Preview) {
