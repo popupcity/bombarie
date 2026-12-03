@@ -31,7 +31,7 @@ test('the example posts are read, bad files are reported without hiding the rest
     ]
   );
   assert.equal(posts[0]?.text, 'Hallo Pop-Up City');
-  assert.deepEqual(posts[0]?.mentions, { 'Pop-Up City': 'urn:li:organization:1' });
+  assert.deepEqual(posts[0]?.tags, [{ start: 6, length: 11, urn: 'urn:li:organization:1' }]);
   assert.equal(errors.length, 3);
   assert.ok(errors.some((e) => e.includes('no channel matches')));
   assert.ok(errors.some((e) => e.includes('"**"')));

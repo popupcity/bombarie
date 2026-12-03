@@ -1,4 +1,4 @@
-import type { Platform } from './types.ts';
+import type { Platform, Tag } from './types.ts';
 
 export interface Entity {
   name: string;
@@ -16,21 +16,25 @@ export function entityKey(name: string): string {
   return name.trim().normalize('NFC').toLowerCase();
 }
 
-export function expandWikilinks(body: string, platform: Platform, entities: Entities): { text: string; mentions: Record<string, string> } {
-  const mentions: Record<string, string> = {};
-  const text = body.replace(WIKILINK, (_, raw: string) => {
+export function expandWikilinks(body: string, platform: Platform, entities: Entities): { text: string; tags: Tag[] } {
+  const tags: Tag[] = [];
+  let text = '';
+  let at = 0;
+  for (const match of body.matchAll(WIKILINK)) {
+    text += body.slice(at, match.index);
+    at = match.index + match[0].length;
+    const raw = match[1] as string;
     const entity = entities.get(entityKey(raw));
     if (!entity) throw new Error(`unknown entity [[${raw.trim()}]]; create entities/${raw.trim()}.md`);
-    if (platform === 'instagram' && entity.instagram) return `@${entity.instagram}`;
-    if (platform === 'threads' && entity.threads) return `@${entity.threads}`;
-    if (platform === 'bluesky' && entity.bluesky) return `@${entity.bluesky}`;
-    if (platform === 'linkedin' && entity.linkedin) mentions[entity.name] = entity.linkedin;
-    return entity.name;
-  });
+    const written = platform === 'instagram' && entity.instagram ? `@${entity.instagram}` : platform === 'threads' && entity.threads ? `@${entity.threads}` : platform === 'bluesky' && entity.bluesky ? `@${entity.bluesky}` : entity.name;
+    if (platform === 'linkedin' && entity.linkedin) tags.push({ start: text.length, length: written.length, urn: entity.linkedin });
+    text += written;
+  }
+  text += body.slice(at);
   if (text.includes('[[') || text.includes(']]')) {
     throw new Error('only [[Name]] links are supported, not aliases, headings or embeds');
   }
-  return { text, mentions };
+  return { text, tags };
 }
 
 export type Trigger = 'at' | 'wiki';

@@ -17,7 +17,7 @@ function post(over: Partial<Post> = {}): Post {
     manual: false,
     date: new Date('2026-11-20T09:00:00Z'),
     images: [],
-    mentions: {},
+    tags: [],
     text: 'Hallo',
     ...over
   };
@@ -54,12 +54,12 @@ test('littleText escapes reserved characters and keeps hashtags', () => {
   assert.equal(escapeLittleText('a (b) #tag c#d'), 'a \\(b\\) #tag c\\#d');
 });
 
-test('littleText turns listed names into mentions, longest name first', () => {
-  const out = littleText('Met Pop-up City en Pop-up (nieuw).', {
-    'Pop-up City': 'urn:li:organization:1',
-    'Pop-up': 'urn:li:organization:2'
-  });
-  assert.equal(out, 'Met @[Pop-up City](urn:li:organization:1) en @[Pop-up](urn:li:organization:2) \\(nieuw\\).');
+test('littleText tags only the marked places, not every occurrence of the name', () => {
+  const out = littleText('Met Pop-up City en Pop-up (nieuw), ook Pop-up City.', [
+    { start: 4, length: 11, urn: 'urn:li:organization:1' },
+    { start: 19, length: 6, urn: 'urn:li:organization:2' }
+  ]);
+  assert.equal(out, 'Met @[Pop-up City](urn:li:organization:1) en @[Pop-up](urn:li:organization:2) \\(nieuw\\), ook Pop-up City.');
 });
 
 test('a text post is sent with the right headers, author and id handling', async () => {
@@ -85,7 +85,7 @@ test('a text post is sent with the right headers, author and id handling', async
 test('an organization posts as itself and mentions are written as little text', async () => {
   const { calls, context } = setup(() => created());
   await linkedin.send(
-    post({ text: 'Met Pop-up City erbij.', mentions: { 'Pop-up City': 'urn:li:organization:716321' } }),
+    post({ text: 'Met Pop-up City erbij.', tags: [{ start: 4, length: 11, urn: 'urn:li:organization:716321' }] }),
     org,
     credentials,
     context
@@ -174,7 +174,6 @@ test('validate reports channel, text, image and mention problems', () => {
   assert.match(linkedin.validate(post(), { ...org, urn: 'urn:li:person:x' })[0] ?? '', /urn:li:organization:/);
   assert.ok(linkedin.validate(post({ text: 'x'.repeat(3001) }), person).some((i) => i.includes('3000')));
   assert.ok(linkedin.validate(post({ images: ['a.webp'] }), person).some((i) => i.includes('JPEG')));
-  assert.ok(linkedin.validate(post({ mentions: { Nobody: 'urn:li:person:1' } }), person).some((i) => i.includes('does not appear')));
 });
 
 test('a PDF is uploaded as a document, checked until it is available and posted with the title', async () => {
@@ -261,7 +260,7 @@ test('empty and overlong comments are refused before anything is sent', () => {
 });
 
 test('a comment with an entity goes out with tags, and as plain text when LinkedIn refuses them', async () => {
-  const tagged = { replies: ['Hi Pop-up City'], mentions: { 'Pop-up City': 'urn:li:organization:716321' } };
+  const tagged = { replies: ['Hi Pop-up City'], replyTags: [[{ start: 3, length: 11, urn: 'urn:li:organization:716321' }]] };
   const accepted = setup((url) => (url.includes('/socialActions/') ? created('urn:li:comment:1') : created('urn:li:share:7')));
   assert.equal((await linkedin.send(post(tagged), person, credentials, accepted.context)).warning, undefined);
   const sent = accepted.calls.filter((call) => call.url.includes('/socialActions/'));

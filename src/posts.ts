@@ -71,13 +71,14 @@ export function parsePost({ id, folder, text, channel, type, platform, entities 
     manual,
     date,
     images,
-    mentions: Object.assign({}, expanded.mentions, ...replies.map((reply) => reply.mentions)),
+    tags: expanded.tags,
     ...(data.link !== undefined && { link: data.link }),
     ...(typeof data.title === 'string' && { title: data.title }),
     text: expanded.text,
     ...(replies.length > 0 && { replies: replies.map((reply) => reply.text) }),
     ...(replyBy.some(Boolean) && { replyBy }),
     ...(later.some((part) => part.after) && { replyAfter: later.map((part) => part.after ?? 0) }),
+    ...(replies.some((reply) => reply.tags.length > 0) && { replyTags: replies.map((reply) => reply.tags) }),
     ...(later.some((part) => part.link) && { replyLinks: later.map((part) => part.link ?? '') }),
     ...(later.some((part) => part.images) && { replyImages: later.map((part) => part.images ?? []) })
   };

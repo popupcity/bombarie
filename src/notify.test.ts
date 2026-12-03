@@ -11,7 +11,7 @@ import type { Post } from './types.ts';
 
 const now = new Date('2026-11-20T09:00:00Z');
 const channels = { 'jeroen-linkedin': { platform: 'linkedin' as const, name: 'Jeroen' } };
-const post = (id: string, minutesAgo = 1, over: Partial<Post> = {}): Post => ({ id, channel: 'jeroen-linkedin', type: null, status: 'planned', manual: false, date: new Date(now.getTime() - minutesAgo * 60_000), images: [], mentions: {}, text: 'x', title: 'Opening', ...over });
+const post = (id: string, minutesAgo = 1, over: Partial<Post> = {}): Post => ({ id, channel: 'jeroen-linkedin', type: null, status: 'planned', manual: false, date: new Date(now.getTime() - minutesAgo * 60_000), images: [], tags: [], text: 'x', title: 'Opening', ...over });
 
 function setup() {
   const root = mkdtempSync(join(tmpdir(), 'social-notify-'));

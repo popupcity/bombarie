@@ -70,11 +70,11 @@ test('wikilinks expand per platform and fix the casing', () => {
 
   assert.deepEqual(expandWikilinks(body, 'linkedin', entities), {
     text: 'Met Pop-Up City en Jan.',
-    mentions: { 'Pop-Up City': 'urn:li:organization:716321' }
+    tags: [{ start: 4, length: 11, urn: 'urn:li:organization:716321' }]
   });
   assert.deepEqual(expandWikilinks(body, 'instagram', entities), {
     text: 'Met @popupcity en Jan.',
-    mentions: {}
+    tags: []
   });
   const withThreads = new Map(entities);
   withThreads.set('pop-up city', { ...entities.get('pop-up city')!, threads: 'popupcity.nl' });
@@ -82,7 +82,7 @@ test('wikilinks expand per platform and fix the casing', () => {
   assert.equal(expandWikilinks(body, 'threads', entities).text, 'Met Pop-Up City en Jan.');
   assert.deepEqual(expandWikilinks(body, 'facebook', entities), {
     text: 'Met Pop-Up City en Jan.',
-    mentions: {}
+    tags: []
   });
 });
 
@@ -110,10 +110,10 @@ test('readPosts resolves entities, rejects embeds and the old mentions field', (
   };
   const { posts, errors } = readPosts(root, channels);
   assert.deepEqual(
-    posts.map((p) => [p.channel, p.text, p.mentions]),
+    posts.map((p) => [p.channel, p.text, p.tags]),
     [
-      ['jeroen-linkedin', 'Hoi Pop-Up City', { 'Pop-Up City': 'urn:li:organization:716321' }],
-      ['popupcity-instagram', 'Hoi @popupcity', {}]
+      ['jeroen-linkedin', 'Hoi Pop-Up City', [{ start: 4, length: 11, urn: 'urn:li:organization:716321' }]],
+      ['popupcity-instagram', 'Hoi @popupcity', []]
     ]
   );
   assert.equal(errors.length, 1);

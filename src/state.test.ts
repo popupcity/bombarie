@@ -19,7 +19,7 @@ function post(id: string): Post {
     manual: false,
     date: now,
     images: [],
-    mentions: {},
+    tags: [],
     text: 'x'
   };
 }

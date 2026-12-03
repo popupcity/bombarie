@@ -11,7 +11,7 @@ import { secretOf } from './secrets.ts';
 import { seal } from './vault.ts';
 
 const channel: Channel = { platform: 'threads', username: 'pop' };
-const post = (extra: Partial<Post> = {}): Post => ({ id: 'a/b.md', channel: 'pop', type: null, status: 'planned', manual: false, date: new Date(), images: [], mentions: {}, text: 'Hello', ...extra });
+const post = (extra: Partial<Post> = {}): Post => ({ id: 'a/b.md', channel: 'pop', type: null, status: 'planned', manual: false, date: new Date(), images: [], tags: [], text: 'Hello', ...extra });
 const credentials = { accessToken: 'tok', accountId: '178' };
 
 function setup(statuses: string[] = ['FINISHED']) {

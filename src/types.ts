@@ -63,7 +63,7 @@ export interface Post {
   manual: boolean;
   date: Date;
   images: string[];
-  mentions: Record<string, string>;
+  tags: Tag[];
   link?: string;
   title?: string;
   text: string;
@@ -71,7 +71,14 @@ export interface Post {
   replyBy?: string[];
   replyImages?: string[][];
   replyLinks?: string[];
+  replyTags?: Tag[][];
   replyAfter?: number[];
+}
+
+export interface Tag {
+  start: number;
+  length: number;
+  urn: string;
 }
 
 export interface Credentials {
@@ -137,6 +144,6 @@ export interface Provider {
   send(post: Post, channel: Channel, credentials: Credentials, context: SendContext): Promise<SendResult>;
   remove?(remoteId: string, channel: Channel, credentials: Credentials, fetchImpl: typeof fetch): Promise<void>;
   removeReply?(input: { remoteId: string; replyId: string }, channel: Channel, credentials: Credentials, fetchImpl: typeof fetch): Promise<void>;
-  reply?(input: { remoteId: string; texts: string[]; mentions?: Record<string, string>; by?: string[]; speaker?: (channel: string) => Promise<Speaker>; offset: number; last?: string; images?: string[][]; links?: string[]; publicImage?: SendContext['publicImage']; publicVideo?: SendContext['publicVideo'] }, channel: Channel, credentials: Credentials, fetchImpl: typeof fetch): Promise<ReplyResult>;
+  reply?(input: { remoteId: string; texts: string[]; tags?: Tag[][]; by?: string[]; speaker?: (channel: string) => Promise<Speaker>; offset: number; last?: string; images?: string[][]; links?: string[]; publicImage?: SendContext['publicImage']; publicVideo?: SendContext['publicVideo'] }, channel: Channel, credentials: Credentials, fetchImpl: typeof fetch): Promise<ReplyResult>;
   refresh?(credentials: Credentials, fetchImpl: typeof fetch): Promise<Credentials>;
 }

@@ -1,5 +1,5 @@
 import { isDocument, isVideo, ProviderError } from './types.ts';
-import type { Channel, Credentials, Post, Provider, ReplyResult, SendContext, SendResult } from './types.ts';
+import type { Channel, Credentials, Post, Provider, ReplyResult, SendContext, SendResult, Tag } from './types.ts';
 
 const VERSION = '202609';
 const COMMENTS = 'https://api.linkedin.com/v2/socialActions';
@@ -34,21 +34,14 @@ export function escapeLittleText(text: string): string {
   });
 }
 
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-export function mentionSegments(text: string, mentions: Record<string, string>): { text: string; urn?: string }[] {
-  const names = Object.keys(mentions).sort((a, b) => b.length - a.length);
-  if (names.length === 0) return [{ text }];
-  const pattern = new RegExp(`(${names.map(escapeRegExp).join('|')})`, 'g');
-  return text.split(pattern).map((part, i) => (i % 2 === 1 ? { text: part, urn: mentions[part] as string } : { text: part }));
-}
-
-export function littleText(text: string, mentions: Record<string, string>): string {
-  return mentionSegments(text, mentions)
-    .map((segment) => (segment.urn === undefined ? escapeLittleText(segment.text) : `@[${escapeLittleText(segment.text)}](${segment.urn})`))
-    .join('');
+export function littleText(text: string, tags: Tag[]): string {
+  let at = 0;
+  let out = '';
+  for (const tag of [...tags].sort((a, b) => a.start - b.start)) {
+    out += `${escapeLittleText(text.slice(at, tag.start))}@[${escapeLittleText(text.slice(tag.start, tag.start + tag.length))}](${tag.urn})`;
+    at = tag.start + tag.length;
+  }
+  return out + escapeLittleText(text.slice(at));
 }
 
 function urnProblem(channel: Channel): string | null {
@@ -67,14 +60,10 @@ function oldStyle(headers: Record<string, string>): Record<string, string> {
   return rest;
 }
 
-function commentAttributes(text: string, mentions: Record<string, string>) {
-  let start = 0;
-  return mentionSegments(text, mentions).flatMap((segment) => {
-    const at = start;
-    start += segment.text.length;
-    if (segment.urn === undefined) return [];
-    const kind = segment.urn.startsWith('urn:li:person:') ? 'person' : 'organization';
-    return [{ start: at, length: segment.text.length, value: { [kind]: { [kind]: segment.urn } } }];
+function commentAttributes(tags: Tag[]) {
+  return tags.map((tag) => {
+    const kind = tag.urn.startsWith('urn:li:person:') ? 'person' : 'organization';
+    return { start: tag.start, length: tag.length, value: { [kind]: { [kind]: tag.urn } } };
   });
 }
 
@@ -83,7 +72,7 @@ interface Authors {
   speaker?: SendContext['speaker'] | undefined;
 }
 
-async function comment(context: SendContext, headers: Record<string, string>, owner: string, id: string, texts: string[], mentions: Record<string, string>, offset: number, authors: Authors = {}): Promise<ReplyResult> {
+async function comment(context: SendContext, headers: Record<string, string>, owner: string, id: string, texts: string[], tags: Tag[][], offset: number, authors: Authors = {}): Promise<ReplyResult> {
   const ids: string[] = [];
   const by: string[] = [];
   const who = (): { by?: string[] } => (by.some(Boolean) ? { by } : {});
@@ -104,7 +93,7 @@ async function comment(context: SendContext, headers: Record<string, string>, ow
       }
       const post = (base: string, using: Record<string, string>, message: object) =>
         request(context, `${base}/${encodeURIComponent(id)}/comments`, { method: 'POST', headers: using, body: JSON.stringify({ actor, object: id, message }) }, `reply ${number}`, true);
-      const attributes = commentAttributes(text, mentions);
+      const attributes = commentAttributes(tags[index] ?? []);
       let res: Response | undefined;
       if (attributes.length > 0) {
         res = await post(TAGGED_COMMENTS, own, { text, attributes }).catch((err: unknown) => {
@@ -263,9 +252,6 @@ export const linkedin: Provider = {
     for (const image of post.images) {
       if (!mimeOf(image) && !isDocument(image) && !isVideo(image)) issues.push(`"${image}" must be JPEG, PNG, GIF, PDF or MP4`);
     }
-    for (const name of Object.keys(post.mentions)) {
-      if (!post.text.includes(name)) issues.push(`mention "${name}" does not appear in the text`);
-    }
     return [...issues, ...commentIssues];
   },
 
@@ -293,7 +279,7 @@ export const linkedin: Provider = {
     context.progress?.('Posting to LinkedIn…');
     const body: Record<string, unknown> = {
       author: owner,
-      commentary: littleText(post.text, post.mentions),
+      commentary: littleText(post.text, post.tags),
       visibility: 'PUBLIC',
       distribution: { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] },
       lifecycleState: 'PUBLISHED',
@@ -317,7 +303,7 @@ export const linkedin: Provider = {
     }
     await context.checkpoint(id);
     const replies = post.replies ?? [];
-    const done = await comment(context, headers, owner, id, replies, post.mentions, 0, { by: post.replyBy, speaker: context.speaker });
+    const done = await comment(context, headers, owner, id, replies, post.replyTags ?? [], 0, { by: post.replyBy, speaker: context.speaker });
     return { id, url: postUrl(id), ...(done.warning !== undefined && { warning: `Posted, but ${done.warning}` }), ...(replies.length > 0 && { replies: { count: done.sent, ids: done.ids, ...(done.by && { by: done.by }) } }) };
   },
 
@@ -325,7 +311,7 @@ export const linkedin: Provider = {
     const problem = urnProblem(channel);
     if (problem) throw new ProviderError(problem, 'invalid');
     const headers = { Authorization: `Bearer ${credentials.accessToken}`, 'LinkedIn-Version': VERSION, 'X-Restli-Protocol-Version': '2.0.0', 'Content-Type': 'application/json' };
-    return comment({ fetch: fetchImpl } as SendContext, headers, channel.urn as string, input.remoteId, input.texts, input.mentions ?? {}, input.offset, { by: input.by, speaker: input.speaker });
+    return comment({ fetch: fetchImpl } as SendContext, headers, channel.urn as string, input.remoteId, input.texts, input.tags ?? [], input.offset, { by: input.by, speaker: input.speaker });
   },
 
   async removeReply(input, channel, credentials, fetchImpl): Promise<void> {

@@ -23,7 +23,7 @@ test('only a clear winner counts: alike enough and well ahead of the next', () =
 });
 
 const at = '2026-11-29T19:48:21+0000';
-const story = (id: string, over: Partial<Post> = {}): Post => ({ id, channel: 'ig', type: 'story', status: 'planned', manual: true, date: new Date('2026-11-29T19:36:00Z'), images: ['01.mp4'], mentions: {}, text: '', ...over });
+const story = (id: string, over: Partial<Post> = {}): Post => ({ id, channel: 'ig', type: 'story', status: 'planned', manual: true, date: new Date('2026-11-29T19:36:00Z'), images: ['01.mp4'], tags: [], text: '', ...over });
 const url = 'https://instagram.com/stories/x/1';
 
 async function setup(posts: Post[], scores: Record<string, number>) {

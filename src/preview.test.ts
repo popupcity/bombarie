@@ -8,14 +8,12 @@ const entities: Entities = new Map([
   ['poppo', { name: 'Poppo', slug: 'poppo' }]
 ]);
 
-test('linkedin marks the link and every plain occurrence of the name as a mention', () => {
+test('linkedin marks only the linked name as a mention, not a plain occurrence of it', () => {
   const { segments, notes } = preview('Opent [[pop-up city]]. Pop-Up City rocks', 'linkedin', entities);
   assert.deepEqual(segments, [
     { kind: 'text', text: 'Opent ' },
     { kind: 'mention', text: 'Pop-Up City' },
-    { kind: 'text', text: '. ' },
-    { kind: 'mention', text: 'Pop-Up City' },
-    { kind: 'text', text: ' rocks' }
+    { kind: 'text', text: '. Pop-Up City rocks' }
   ]);
   assert.deepEqual(notes, []);
 });

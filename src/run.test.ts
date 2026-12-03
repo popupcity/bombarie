@@ -23,7 +23,7 @@ function post(id: string, over: Partial<Post> = {}): Post {
     manual: false,
     date: minutesAgo(5),
     images: [],
-    mentions: {},
+    tags: [],
     text: 'x',
     ...over
   };

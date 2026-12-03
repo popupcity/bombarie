@@ -4,7 +4,7 @@ import { facebook } from './facebook.ts';
 import type { Channel, Post, SendContext } from './types.ts';
 
 const channel: Channel = { platform: 'facebook', page: '55' };
-const post = (extra: Partial<Post> = {}): Post => ({ id: 'a/b.md', channel: 'pop', type: null, status: 'planned', manual: false, date: new Date(), images: [], mentions: {}, text: 'Hello', ...extra });
+const post = (extra: Partial<Post> = {}): Post => ({ id: 'a/b.md', channel: 'pop', type: null, status: 'planned', manual: false, date: new Date(), images: [], tags: [], text: 'Hello', ...extra });
 const credentials = { accessToken: 'pagetok', accountId: '55' };
 
 function setup() {

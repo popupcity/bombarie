@@ -19,7 +19,7 @@ test('a separator takes an account and a wait, and writes them back the same', (
   assert.equal(joinThread(splitThread('A\n\n--- +2h\n\nB')), 'A\n\n--- +2h\n\nB');
 });
 
-const post = (replyAfter: number[]): Post => ({ id: 'f/jeroen.md', channel: 'jeroen', type: null, status: 'planned', manual: false, date: new Date('2026-12-01T10:00:00Z'), images: [], mentions: {}, text: 'Main.', replies: ['a', 'b', 'c'], replyBy: ['', '', ''], replyAfter });
+const post = (replyAfter: number[]): Post => ({ id: 'f/jeroen.md', channel: 'jeroen', type: null, status: 'planned', manual: false, date: new Date('2026-12-01T10:00:00Z'), images: [], tags: [], text: 'Main.', replies: ['a', 'b', 'c'], replyBy: ['', '', ''], replyAfter });
 
 test('the post goes out with the replies before the first wait', () => {
   assert.equal(heldAt(post([0, 0, 0])), -1);

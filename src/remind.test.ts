@@ -21,7 +21,7 @@ function post(id: string, over: Partial<Post> = {}): Post {
     manual: true,
     date: minutesAgo(5),
     images: [],
-    mentions: {},
+    tags: [],
     text: 'Story met link',
     link: 'https://popupcity.net',
     ...over

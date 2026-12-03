@@ -25,7 +25,7 @@ function post(id: string, date: string, over: Partial<Post> = {}): Post {
     manual: false,
     date: new Date(date),
     images: [],
-    mentions: {},
+    tags: [],
     text: 'Hallo wereld',
     ...over
   };

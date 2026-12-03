@@ -1,6 +1,6 @@
 import { WIKILINK, entityKey } from './mentions.ts';
 import type { Entities } from './mentions.ts';
-import { MAX_CHARS, mentionSegments } from './linkedin.ts';
+import { MAX_CHARS } from './linkedin.ts';
 import { splitParts } from './parts.ts';
 import { PLATFORM_LABEL } from './types.ts';
 import type { Platform } from './types.ts';
@@ -33,7 +33,7 @@ const xLength = (text: string): number =>
     return sum + [...segment].reduce((width, character) => width + (X_NARROW.test(character) ? 1 : 2), 0);
   }, 0);
 
-type Chunk = { kind: 'text' | 'username' | 'plain' | 'unknown'; text: string };
+type Chunk = { kind: 'text' | 'mention' | 'username' | 'plain' | 'unknown'; text: string };
 
 export function preview(body: string, platform: Platform, entities: Entities): Preview {
   const [first = '', ...later] = splitParts(body);
@@ -61,7 +61,6 @@ const linked = (text: string): Segment[] =>
 
 function previewPart(body: string, platform: Platform, entities: Entities): Preview {
   const notes: string[] = [];
-  const mentions: Record<string, string> = {};
   const chunks: Chunk[] = [];
   let at = 0;
 
@@ -78,8 +77,7 @@ function previewPart(body: string, platform: Platform, entities: Entities): Prev
     } else if (platform === 'bluesky' && entity.bluesky) {
       chunks.push({ kind: 'username', text: `@${entity.bluesky}` });
     } else if (platform === 'linkedin' && entity.linkedin) {
-      mentions[entity.name] = entity.linkedin;
-      chunks.push({ kind: 'text', text: entity.name });
+      chunks.push({ kind: 'mention', text: entity.name });
     } else {
       if (platform !== 'facebook' && platform !== 'x' && platform !== 'substack' && platform !== 'website') notes.push(`${entity.name} has no ${PLATFORM_LABEL[platform === 'threads' ? 'instagram' : platform]} ID and is posted as plain text`);
       chunks.push({ kind: 'plain', text: entity.name });
@@ -89,9 +87,11 @@ function previewPart(body: string, platform: Platform, entities: Entities): Prev
 
   const segments = chunks.flatMap((chunk): Segment[] =>
     chunk.kind === 'text'
-      ? mentionSegments(chunk.text, mentions)
-          .filter((part) => part.text !== '')
-          .flatMap((part): Segment[] => (part.urn !== undefined ? [{ kind: 'mention', text: part.text }] : platform === 'linkedin' ? linked(part.text) : [{ kind: 'text', text: part.text }]))
+      ? platform === 'linkedin'
+        ? linked(chunk.text)
+        : chunk.text === ''
+          ? []
+          : [{ kind: 'text', text: chunk.text }]
       : [{ kind: chunk.kind, text: chunk.text }]
   );
   const written = segments.map((segment) => segment.text).join('');

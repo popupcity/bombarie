@@ -13,7 +13,7 @@ import type { Channel, Post, SendContext } from './types.ts';
 
 const channel: Channel = { platform: 'bluesky', username: 'pop.bsky.social' };
 const credentials = { accessToken: 'app-password', accountId: 'did:plc:pop' };
-const post = (extra: Partial<Post> = {}): Post => ({ id: 'a/b.md', channel: 'pop', type: null, status: 'planned', manual: false, date: new Date(), images: [], mentions: {}, text: 'Hello', ...extra });
+const post = (extra: Partial<Post> = {}): Post => ({ id: 'a/b.md', channel: 'pop', type: null, status: 'planned', manual: false, date: new Date(), images: [], tags: [], text: 'Hello', ...extra });
 
 interface Call {
   name: string;
