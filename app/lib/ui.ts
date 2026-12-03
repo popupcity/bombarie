@@ -120,7 +120,8 @@ export const plannedText = (manual: boolean, ago = 0): string => {
 export const VISIBLE_CHIPS = 3;
 export const SWAPPED = 'bombarie:swapped';
 
-export const githubAvatar = (login: string): string => `https://github.com/${encodeURIComponent(login)}.png?size=64`;
+export const INITIAL = 'grid shrink-0 place-items-center rounded-lg bg-track text-sm text-ink-soft';
+export const initialOf = (name: string): string => name.charAt(0).toUpperCase();
 
 export const STATIC_CHIP = 'inline-flex h-(--control-md) items-center gap-3 rounded-lg bg-surface pr-4 text-sm ring-1 ring-line ring-inset';
 
@@ -152,7 +153,7 @@ export interface By {
   said: string;
 }
 export const byWhom = (name: string | undefined, said: string): By | undefined => (name ? { name, said: `${said} by ${name}` } : undefined);
-export const BY_PHOTO = 'size-8 rounded-lg';
+export const BY_PHOTO = `size-8 ${INITIAL}`;
 
 export const FIELD = 'rounded-lg bg-surface p-4 md:p-6 leading-7 ring-1 ring-line ring-inset read-only:caret-transparent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink read-only:focus-visible:outline-0';
 export const BOX = 'flex cursor-text has-[textarea:read-only]:cursor-default flex-col gap-8 rounded-lg bg-surface p-4 md:p-6 ring-1 ring-line ring-inset has-[textarea:not(:read-only):focus-visible]:outline-2 has-[textarea:not(:read-only):focus-visible]:outline-offset-0 has-[textarea:not(:read-only):focus-visible]:outline-ink';

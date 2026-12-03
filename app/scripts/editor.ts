@@ -13,7 +13,7 @@ import { coverLabel, isDocument, mediaKind, needsCover } from '../../src/types.t
 import { pdfCover } from './pdfcover.ts';
 import { videoCover } from './videocover.ts';
 import { PLATFORM_LABEL, type Platform, type PostStatus } from '../../src/types.ts';
-import { ADD_TILE, BAND, BANDS, BOX_TEXT, BY_PHOTO, byWhom, githubAvatar, plannedText, segmentLook } from '../lib/ui.ts';
+import { ADD_TILE, BAND, BANDS, BOX_TEXT, BY_PHOTO, byWhom, initialOf, plannedText, segmentLook } from '../lib/ui.ts';
 import { autocomplete } from './autocomplete.ts';
 import { afterText, allMedia, joinThread, splitThread } from '../../src/parts.ts';
 import './datepicker.ts';
@@ -697,13 +697,15 @@ function init(root: HTMLElement) {
   function paintBy(name: string | undefined, status: PostStatus) {
     if (!statusButton || plan.dataset.recorded !== undefined) return;
     const by = byWhom(name, status === 'planned' ? 'Planned' : 'Draft');
-    let photo = statusButton.querySelector('img');
+    let photo = statusButton.querySelector('[data-by-photo]');
     if (!by) return photo?.remove();
     if (!photo) {
-      photo = h('img', { class: BY_PHOTO });
+      photo = h('span', { class: BY_PHOTO, 'data-by-photo': '' });
       statusButton.prepend(photo);
     }
-    Object.assign(photo, { src: githubAvatar(by.name), alt: by.said, title: by.said });
+    photo.textContent = initialOf(by.name);
+    photo.setAttribute('title', by.said);
+    photo.setAttribute('aria-label', by.said);
   }
 
   async function submit(rollback?: string, trigger: HTMLButtonElement = save, quiet = false, rename = false) {

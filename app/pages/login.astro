@@ -29,9 +29,8 @@ const failure = Astro.url.searchParams.get('error');
       </div>
       {failure && <Alert variant="plain">{failure}</Alert>}
       <Alert variant="plain" id="passkey-error" hidden />
-      <div class="flex flex-wrap gap-3">
+      <div>
         <Button id="passkey-login" type="button">Sign in with passkey</Button>
-        <Button href="/login/github" variant="outline" data-pending="Signing in…">Sign in with GitHub</Button>
       </div>
     </main>
   </body>

@@ -22,7 +22,7 @@ import Section from '../components/Section.astro';
 import DialogShell from '../components/DialogShell.astro';
 import ZoneSelect from '../components/ZoneSelect.astro';
 import Heading from '@popupcity/ui/src/components/Heading.astro';
-import { githubAvatar } from '../lib/ui.ts';
+import { BY_PHOTO, initialOf } from '../lib/ui.ts';
 import Shell from '../layouts/Shell.astro';
 import { passkeys, secret, users } from '../lib/auth.ts';
 import { root } from '../lib/data.ts';
@@ -85,7 +85,7 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
             {
               list.map(([name, role]) => (
                 <Card as="li" class="flex items-center gap-4">
-                  <img src={githubAvatar(name)} alt="" class="size-8 rounded-lg" />
+                  <span class={BY_PHOTO}>{initialOf(name)}</span>
                   <Text class="min-w-0 flex-1 truncate">{name}</Text>
                   {!owned[name] && <Text variant="fine" class="text-ink-soft">No passkey</Text>}
                   <form method="post" class="flex items-center gap-3">

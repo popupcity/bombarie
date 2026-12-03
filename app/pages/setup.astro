@@ -5,34 +5,17 @@ import Button from '@popupcity/ui/src/components/Button.astro';
 import Heading from '@popupcity/ui/src/components/Heading.astro';
 import Input from '@popupcity/ui/src/components/Input.astro';
 import Text from '@popupcity/ui/src/components/Text.astro';
-import { appsPath, writeApp } from '../../src/secrets.ts';
-import { sentence } from '../../src/text.ts';
-import { writeZone } from '../../src/settings.ts';
 import { zoneName } from '../../src/time.ts';
-import { root } from '../lib/data.ts';
 import ZoneSelect from '../components/ZoneSelect.astro';
 import Field from '../components/Field.astro';
 import Wordmark from '../components/Wordmark.astro';
 import Logo from '../components/Logo.astro';
-import { githubApp, installed, setupOpen } from '../lib/auth.ts';
+import { installed, setupOpen } from '../lib/auth.ts';
 import { brandName, HTML_CLASS, SCHEME_COOKIE, schemeOf } from '../lib/ui.ts';
 import '../styles/global.css';
 
 if (await installed()) return Astro.redirect('/login');
 const open = setupOpen();
-let failure = '';
-if (open && Astro.request.method === 'POST') {
-  const form = await Astro.request.formData();
-  try {
-    await writeZone(root, String(form.get('timezone') ?? ''));
-    await writeApp(appsPath(), 'github', { clientId: String(form.get('clientId') ?? ''), clientSecret: String(form.get('clientSecret') ?? '') });
-    return Astro.redirect('/setup', 303);
-  } catch (err) {
-    failure = sentence(err instanceof Error ? err.message : String(err));
-  }
-}
-const app = open ? await githubApp() : null;
-const callback = `${Astro.url.origin}/login/github/callback`;
 ---
 
 <!doctype html>
@@ -46,37 +29,50 @@ const callback = `${Astro.url.origin}/login/github/callback`;
     <main class="mx-auto flex min-h-screen max-w-lg flex-col justify-center gap-8 px-4 py-12">
       <Heading variant="page" as="h1" aria-label={brandName} class="flex items-center gap-3"><Logo class="size-10" /><Wordmark /></Heading>
       {
-        !open ? (
-          <Alert>Setup is closed. Restart the container to open it for 15 minutes.</Alert>
-        ) : app ? (
-          <>
-            <Text>The first GitHub account that signs in becomes an admin. Add the others on the Users page afterwards.</Text>
-            <div>
-              <Button href="/login/github">Sign in with GitHub</Button>
-            </div>
-          </>
-        ) : (
-          <form method="post" class="flex flex-col gap-8">
+        open ? (
+          <div class="flex flex-col gap-8">
+            <Text>You are the first admin. Pick a name and make a passkey.</Text>
             <div class="flex flex-col gap-4">
-              <Text>Bombarie signs people in with GitHub. Register an OAuth app at github.com/settings/applications/new with this callback address, then fill in what GitHub gives you. No scopes are needed.</Text>
-              <Field label="Callback address"><Input id="callback" value={callback} label="Callback address" readonly /></Field>
-              <Field label="Client ID" for="clientId"><Input id="clientId" name="clientId" label="Client ID" required autocomplete="off" /></Field>
-              <Field label="Client secret" for="clientSecret"><Input id="clientSecret" name="clientSecret" type="password" label="Client secret" required autocomplete="off" /></Field>
+              <Field label="Name" for="name"><Input id="name" label="Name" required autocomplete="off" /></Field>
               <Field label="Time zone" for="timezone"><ZoneSelect value={zoneName()} /></Field>
             </div>
-            {failure && <Alert>{failure}</Alert>}
+            <Alert variant="plain" id="passkey-error" hidden />
             <div>
-              <Button type="submit" data-pending="Saving…">Save</Button>
+              <Button id="passkey-create" type="button">Create a passkey</Button>
             </div>
-          </form>
+          </div>
+        ) : (
+          <Alert>Setup is closed. Restart the container to open it for 15 minutes.</Alert>
         )
       }
     </main>
   </body>
   <script>
     import '../scripts/pending.ts';
+    import { reason, register } from '../scripts/passkey.ts';
+    import { validName } from '../../src/users.ts';
+
     const zone = document.getElementById('timezone') as HTMLSelectElement | null;
     const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (zone && [...zone.options].some((option) => option.value === own)) zone.value = own;
+    const error = document.getElementById('passkey-error');
+    document.getElementById('passkey-create')?.addEventListener('click', () => {
+      const name = (document.getElementById('name') as HTMLInputElement).value.trim();
+      if (error) error.hidden = true;
+      if (!validName(name)) {
+        if (!error) return;
+        error.textContent = name === '' ? 'Pick a name first.' : 'Use letters, numbers and hyphens.';
+        error.hidden = false;
+        return;
+      }
+      register({ setup: name, timezone: zone?.value ?? '' }).then(
+        () => location.assign('/'),
+        (err) => {
+          if (!error) return;
+          error.textContent = reason(err);
+          error.hidden = false;
+        }
+      );
+    });
   </script>
 </html>

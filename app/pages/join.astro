@@ -48,7 +48,7 @@ const name = inviteName(secret(), token, await passkeys(), new Date());
     const error = document.getElementById('passkey-error');
     button?.addEventListener('click', () => {
       if (error) error.hidden = true;
-      register(button.dataset.invite).then(
+      register({ invite: button.dataset.invite }).then(
         () => location.assign('/'),
         (err) => {
           if (!error) return;
