@@ -72,13 +72,13 @@ interface Authors {
   speaker?: SendContext['speaker'] | undefined;
 }
 
-async function comment(context: SendContext, headers: Record<string, string>, owner: string, id: string, texts: string[], tags: Tag[][], images: string[][], offset: number, authors: Authors = {}): Promise<ReplyResult> {
+async function comment(context: SendContext, headers: Record<string, string>, owner: string, id: string, texts: string[], tags: Tag[][], offset: number, authors: Authors = {}): Promise<ReplyResult> {
   const ids: string[] = [];
   const by: string[] = [];
   const who = (): { by?: string[] } => (by.some(Boolean) ? { by } : {});
   const untagged: string[] = [];
   let sent = 0;
-  const told = (): string[] => (untagged.length > 0 ? [`posted without tags or a picture, LinkedIn refused them: ${untagged.join('; ')}`] : []);
+  const told = (): string[] => (untagged.length > 0 ? [`posted without tags, LinkedIn refused them: ${untagged.join('; ')}`] : []);
   for (const [index, text] of texts.entries()) {
     const number = offset + index + 1;
     const other = authors.by?.[index] ?? '';
@@ -91,25 +91,18 @@ async function comment(context: SendContext, headers: Record<string, string>, ow
         actor = speaker.urn;
         own = { ...headers, Authorization: `Bearer ${speaker.credentials.accessToken}` };
       }
-      const post = (base: string, using: Record<string, string>, message: object, extra: object = {}) =>
-        request(context, `${base}/${encodeURIComponent(id)}/comments`, { method: 'POST', headers: using, body: JSON.stringify({ actor, object: id, message, ...extra }) }, `reply ${number}`, true);
+      const post = (base: string, using: Record<string, string>, message: object) =>
+        request(context, `${base}/${encodeURIComponent(id)}/comments`, { method: 'POST', headers: using, body: JSON.stringify({ actor, object: id, message }) }, `reply ${number}`, true);
       const attributes = commentAttributes(tags[index] ?? []);
-      const picture = images[index]?.[0];
       let res: Response | undefined;
-      const refused = (err: unknown) => {
-        if (err instanceof ProviderError && (err.code === 'invalid' || err.code === 'auth')) {
-          untagged.push(err.message);
-          return undefined;
-        }
-        throw err;
-      };
-      if (picture) {
-        if (attributes.length > 0) untagged.push('tags cannot go with a picture');
-        res = await uploadAsset(context, oldStyle(own), actor, picture)
-          .then((asset) => post(COMMENTS, oldStyle(own), { text }, { content: [{ entities: [{ entity: asset }], type: 'IMAGE' }] }))
-          .catch(refused);
-      } else if (attributes.length > 0) {
-        res = await post(TAGGED_COMMENTS, own, { text, attributes }).catch(refused);
+      if (attributes.length > 0) {
+        res = await post(TAGGED_COMMENTS, own, { text, attributes }).catch((err: unknown) => {
+          if (err instanceof ProviderError && (err.code === 'invalid' || err.code === 'auth')) {
+            untagged.push(err.message);
+            return undefined;
+          }
+          throw err;
+        });
       }
       res ??= await post(COMMENTS, oldStyle(own), { text });
       const data = (await res.json().catch(() => ({}))) as { id?: unknown };
@@ -238,32 +231,13 @@ async function uploadImage(context: SendContext, headers: Record<string, string>
   return image;
 }
 
-async function uploadAsset(context: SendContext, headers: Record<string, string>, owner: string, path: string): Promise<string> {
-  const mime = mimeOf(path);
-  if (!mime) throw new ProviderError(`LinkedIn does not accept "${path}" (use JPEG, PNG or GIF)`, 'invalid');
-  const bytes = await context.readMedia(path);
-  if (bytes.length > MAX_IMAGE_BYTES) throw new ProviderError(`"${path}" is over 8 MB`, 'invalid');
-  const init = await request(
-    context,
-    'https://api.linkedin.com/v2/assets?action=registerUpload',
-    { method: 'POST', headers, body: JSON.stringify({ registerUploadRequest: { owner, recipes: ['urn:li:digitalmediaRecipe:feedshare-image'], serviceRelationships: [{ identifier: 'urn:li:userGeneratedContent', relationshipType: 'OWNER' }] } }) },
-    'asset init'
-  );
-  const data = (await init.json().catch(() => ({}))) as { value?: { asset?: string; uploadMechanism?: Record<string, { uploadUrl?: string }> } };
-  const asset = data.value?.asset;
-  const uploadUrl = data.value?.uploadMechanism?.['com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest']?.uploadUrl;
-  if (!asset || !uploadUrl) throw new ProviderError('LinkedIn asset init returned no upload url', 'invalid');
-  await request(context, uploadUrl, { method: 'PUT', headers: { 'Content-Type': mime }, body: bytes as unknown as BodyInit }, 'asset upload');
-  return asset;
-}
-
 export const linkedin: Provider = {
   platform: 'linkedin',
 
   validate(post: Post, channel: Channel): string[] {
     const replies = post.replies ?? [];
     const commentIssues = [
-      ...(post.replyImages ?? []).flatMap((names, index) => [...(names.length > 1 ? [`reply ${index + 1} takes one picture`] : []), ...names.filter((name) => !mimeOf(name)).map((name) => `reply ${index + 1}: "${name}" must be JPEG, PNG or GIF`)]),
+      ...(post.replyImages ? ['a LinkedIn reply cannot take images from here'] : []),
       ...(replies.length > MAX_COMMENTS ? [`more than ${MAX_COMMENTS} replies`] : []),
       ...replies.flatMap((reply, index) => [...(reply === '' ? [`reply ${index + 1} is empty`] : []), ...(reply.length > MAX_COMMENT_CHARS ? [`reply ${index + 1} is over ${MAX_COMMENT_CHARS} characters`] : [])])
     ];
@@ -331,7 +305,7 @@ export const linkedin: Provider = {
     }
     await context.checkpoint(id);
     const replies = post.replies ?? [];
-    const done = await comment(context, headers, owner, id, replies, post.replyTags ?? [], post.replyImages ?? [], 0, { by: post.replyBy, speaker: context.speaker });
+    const done = await comment(context, headers, owner, id, replies, post.replyTags ?? [], 0, { by: post.replyBy, speaker: context.speaker });
     return { id, url: postUrl(id), ...(done.warning !== undefined && { warning: `Posted, but ${done.warning}` }), ...(replies.length > 0 && { replies: { count: done.sent, ids: done.ids, ...(done.by && { by: done.by }) } }) };
   },
 
@@ -339,7 +313,7 @@ export const linkedin: Provider = {
     const problem = urnProblem(channel);
     if (problem) throw new ProviderError(problem, 'invalid');
     const headers = { Authorization: `Bearer ${credentials.accessToken}`, 'LinkedIn-Version': VERSION, 'X-Restli-Protocol-Version': '2.0.0', 'Content-Type': 'application/json' };
-    return comment({ fetch: fetchImpl, readMedia: input.readMedia } as SendContext, headers, channel.urn as string, input.remoteId, input.texts, input.tags ?? [], input.images ?? [], input.offset, { by: input.by, speaker: input.speaker });
+    return comment({ fetch: fetchImpl } as SendContext, headers, channel.urn as string, input.remoteId, input.texts, input.tags ?? [], input.offset, { by: input.by, speaker: input.speaker });
   },
 
   async removeReply(input, channel, credentials, fetchImpl): Promise<void> {

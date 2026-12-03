@@ -420,8 +420,6 @@ function init(root: HTMLElement) {
       setReplyImages(wrapper, next);
     };
     wrapper.querySelector('[data-list]')?.replaceChildren(...names.map((name, index) => tileOf(name, index, names.length, reordered, (at) => setReplyImages(wrapper, names.filter((_, position) => position !== at)))));
-    const add = wrapper.querySelector<HTMLElement>('[data-box-media] > label');
-    if (add) add.hidden = (wrapper as HTMLElement).dataset.sealed !== undefined || (platform === 'linkedin' && names.length >= 1);
     lockTiles(wrapper);
   }
 
@@ -1133,7 +1131,7 @@ function init(root: HTMLElement) {
     const wrapper = from?.closest('[data-reply]');
     return wrapper?.querySelector('[data-box-media] label') ? wrapper : undefined;
   };
-  const addTo = (files: File[], reply: Element | undefined) => sealed || (!reply && linkTaken()) ? undefined : void addImages(reply ? files.filter((file) => (platform === 'linkedin' ? file.type.startsWith('image/') : file.type !== 'application/pdf')) : files, reply);
+  const addTo = (files: File[], reply: Element | undefined) => sealed || (!reply && linkTaken()) ? undefined : void addImages(reply ? files.filter((file) => file.type !== 'application/pdf') : files, reply);
   const droppable = (file: File): boolean => file.type.startsWith('image/') || $<HTMLInputElement>('image-input').accept.split(',').includes(file.type);
   root.addEventListener('drop', (event) => {
     depth = 0;

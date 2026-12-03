@@ -300,19 +300,3 @@ test('a comment is never posted under the author when the chosen account cannot 
   }
   assert.equal(calls.filter((call) => call.url.includes('/socialActions/')).length, 0);
 });
-
-test('a comment with a picture uploads it and sends it as the content of the comment', async () => {
-  const route = (url: string, _init: RequestInit, n: number) => {
-    if (url.includes('/rest/images?action=initializeUpload')) return Response.json({ value: { uploadUrl: `https://upload.example/${n}`, image: 'urn:li:image:1' } });
-    if (url.includes('/v2/assets?action=registerUpload')) return Response.json({ value: { asset: 'urn:li:digitalmediaAsset:9', uploadMechanism: { 'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest': { uploadUrl: `https://upload.example/asset${n}` } } } });
-    if (url.startsWith('https://upload.example/')) return new Response(null, { status: 201 });
-    return url.includes('/socialActions/') ? created('urn:li:comment:1') : created('urn:li:share:7');
-  };
-  const { calls, context } = setup(route);
-  await linkedin.send(post({ replies: ['See this.'], replyImages: [['a.jpg']] }), person, credentials, context);
-  const sent = calls.find((call) => call.url.includes('/v2/socialActions/'));
-  assert.deepEqual(bodyOf(sent).content, [{ entities: [{ entity: 'urn:li:digitalmediaAsset:9' }], type: 'IMAGE' }]);
-  assert.deepEqual(bodyOf(sent).message, { text: 'See this.' });
-  assert.ok(linkedin.validate(post({ replies: ['x'], replyImages: [['a.jpg', 'b.jpg']] }), person).some((issue) => issue.includes('one picture')));
-  assert.ok(linkedin.validate(post({ replies: ['x'], replyImages: [['a.webp']] }), person).some((issue) => issue.includes('JPEG, PNG or GIF')));
-});

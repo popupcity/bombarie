@@ -53,7 +53,7 @@ export async function runLater(posts: Post[], deps: RunDeps, busy: Set<string> =
         continue;
       }
       const media = deps.context(post);
-      const result = await postReplies(post.id, post.channel, post.replies.slice(0, end), { ...deps, fetch: fetchImpl }, post.replyTags?.slice(0, end), post.replyBy?.slice(0, end), { images: post.replyImages?.slice(0, end), links: post.replyLinks?.slice(0, end), publicImage: media.publicImage, publicVideo: media.publicVideo, readMedia: media.readMedia });
+      const result = await postReplies(post.id, post.channel, post.replies.slice(0, end), { ...deps, fetch: fetchImpl }, post.replyTags?.slice(0, end), post.replyBy?.slice(0, end), { images: post.replyImages?.slice(0, end), links: post.replyLinks?.slice(0, end), publicImage: media.publicImage, publicVideo: media.publicVideo });
       if (result.warning) await stop(deps, post.id, result.warning);
       outcomes.push({ id: post.id, sent: result.sent, ...(result.warning && { message: result.warning }) });
     } catch (err) {
