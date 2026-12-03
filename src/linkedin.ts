@@ -95,16 +95,21 @@ async function comment(context: SendContext, headers: Record<string, string>, ow
         request(context, `${base}/${encodeURIComponent(id)}/comments`, { method: 'POST', headers: using, body: JSON.stringify({ actor, object: id, message, ...extra }) }, `reply ${number}`, true);
       const attributes = commentAttributes(tags[index] ?? []);
       const picture = images[index]?.[0];
-      const image = picture ? await uploadImage(context, own, actor, picture) : undefined;
       let res: Response | undefined;
-      if (attributes.length > 0 || image) {
-        res = await post(TAGGED_COMMENTS, own, { text, ...(attributes.length > 0 && { attributes }) }, image ? { content: [{ entity: { image } }] } : {}).catch((err: unknown) => {
-          if (err instanceof ProviderError && (err.code === 'invalid' || err.code === 'auth')) {
-            untagged.push(err.message);
-            return undefined;
-          }
-          throw err;
-        });
+      const refused = (err: unknown) => {
+        if (err instanceof ProviderError && (err.code === 'invalid' || err.code === 'auth')) {
+          untagged.push(err.message);
+          return undefined;
+        }
+        throw err;
+      };
+      if (picture) {
+        if (attributes.length > 0) untagged.push('tags cannot go with a picture');
+        res = await uploadAsset(context, oldStyle(own), actor, picture)
+          .then((asset) => post(COMMENTS, oldStyle(own), { text }, { content: [{ entities: [{ entity: asset }], type: 'IMAGE' }] }))
+          .catch(refused);
+      } else if (attributes.length > 0) {
+        res = await post(TAGGED_COMMENTS, own, { text, attributes }).catch(refused);
       }
       res ??= await post(COMMENTS, oldStyle(own), { text });
       const data = (await res.json().catch(() => ({}))) as { id?: unknown };
@@ -231,6 +236,25 @@ async function uploadImage(context: SendContext, headers: Record<string, string>
     'image upload'
   );
   return image;
+}
+
+async function uploadAsset(context: SendContext, headers: Record<string, string>, owner: string, path: string): Promise<string> {
+  const mime = mimeOf(path);
+  if (!mime) throw new ProviderError(`LinkedIn does not accept "${path}" (use JPEG, PNG or GIF)`, 'invalid');
+  const bytes = await context.readMedia(path);
+  if (bytes.length > MAX_IMAGE_BYTES) throw new ProviderError(`"${path}" is over 8 MB`, 'invalid');
+  const init = await request(
+    context,
+    'https://api.linkedin.com/v2/assets?action=registerUpload',
+    { method: 'POST', headers, body: JSON.stringify({ registerUploadRequest: { owner, recipes: ['urn:li:digitalmediaRecipe:feedshare-image'], serviceRelationships: [{ identifier: 'urn:li:userGeneratedContent', relationshipType: 'OWNER' }] } }) },
+    'asset init'
+  );
+  const data = (await init.json().catch(() => ({}))) as { value?: { asset?: string; uploadMechanism?: Record<string, { uploadUrl?: string }> } };
+  const asset = data.value?.asset;
+  const uploadUrl = data.value?.uploadMechanism?.['com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest']?.uploadUrl;
+  if (!asset || !uploadUrl) throw new ProviderError('LinkedIn asset init returned no upload url', 'invalid');
+  await request(context, uploadUrl, { method: 'PUT', headers: { 'Content-Type': mime }, body: bytes as unknown as BodyInit }, 'asset upload');
+  return asset;
 }
 
 export const linkedin: Provider = {
