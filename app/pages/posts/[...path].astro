@@ -126,6 +126,7 @@ const settledToast = settled && Date.now() - new Date(settled.at).getTime() < 12
 if (settled) forgetOutcome(`${campaign.folder}/${variant.base}.md`);
 const stays = recorded?.status === 'posted' ? ` It stays on ${PLATFORM_LABEL[variant.platform]} until you delete it there.` : '';
 const markedByHand = recorded?.status === 'posted' && recorded.remoteId === MANUAL_ID;
+const sealed = recorded?.status === 'posted' && !markedByHand;
 const repliable = recorded?.status === 'posted' && !markedByHand && canReply(providers, variant.platform);
 const unpostable = recorded?.status === 'posted' && !markedByHand && canUnpost(providers, variant.platform);
 const connections = await loadConnections();
@@ -195,6 +196,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
         data-type={variant.type ?? undefined}
         data-due={variant.post?.date.toISOString()}
         data-posted={markedByHand ? '' : undefined}
+        data-sealed={sealed ? '' : undefined}
         data-replies-sent={recorded?.status === 'posted' ? String(recorded.replies?.count ?? 0) : undefined}
         data-reply-ids={recorded?.status === 'posted' ? JSON.stringify(recorded.replies?.ids ?? []) : undefined}
         data-reply-remote={recorded?.status === 'posted' && canRemoveReply(providers, variant.platform) ? '' : undefined}
@@ -267,7 +269,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
               <div data-box class:list={[BANDS, 'relative']}>
                 <div class="flex flex-col divide-y divide-line">
                 <div class:list={[BAND, 'relative has-[>textarea[hidden]]:hidden']}>
-                  <textarea id="body" rows="1" hidden={variant.type === 'story' && !(fields.ok && fields.manual)} placeholder="Write your post. Type @ to mention." class:list={[BOX_TEXT, 'min-h-32 text-lg', copyText && 'pr-8']}>{shown}</textarea>
+                  <textarea id="body" rows="1" hidden={variant.type === 'story' && !(fields.ok && fields.manual)} placeholder="Write your post. Type @ to mention." class:list={[BOX_TEXT, 'min-h-32 text-lg', (copyText || sealed) && 'pr-8']}>{shown}</textarea>
                 </div>
                 {
                   linkable && (
@@ -280,6 +282,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                   <Dropzone inputId="image-input" accept={accept} title={pdfOk || videoOk ? 'Add media' : 'Add images'} class="size-32 sm:size-40" />
                 </div>
                 </div>
+                <Button id="lock" type="button" variant="quiet" size="sm" icon aria-label="Edit text" title="Locked: it is already posted" hidden={!sealed} class="absolute top-3 right-3"><Icon name="lock" /></Button>
                 <Button id="copy-text" type="button" variant="quiet" size="sm" icon aria-label="Copy text" title="Copy text" hidden={!copyText} class="absolute top-3 right-3"><Icon name="copy" /></Button>
               </div>
               </div>
@@ -471,6 +474,16 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
           )
         }
         <ManualDialog variant={variant.base} platform={PLATFORM_LABEL[variant.platform]} story={variant.type === 'story'} images={images.length > 0} />
+        <DialogShell id="unlock">
+          <div class="flex flex-col gap-4">
+            <Heading variant="card" as="h2">Edit a posted {variant.label} post?</Heading>
+            <Text variant="small" class="text-ink-soft">Changing it here only changes the text in Bombarie, not the post on {PLATFORM_LABEL[variant.platform]}.</Text>
+            <div class="flex flex-wrap items-center justify-end gap-3">
+              <form method="dialog"><Button type="submit" variant="outline" autofocus>Cancel</Button></form>
+              <Button id="unlock-confirm" type="button">Edit anyway</Button>
+            </div>
+          </div>
+        </DialogShell>
         <DialogShell id="reply-delete">
           <div class="flex flex-col gap-4">
             <Heading variant="card" as="h2" id="reply-delete-title">Delete this reply?</Heading>

@@ -49,6 +49,7 @@ import copy from '@phosphor-icons/core/assets/regular/copy.svg?raw';
 import bell from '@phosphor-icons/core/assets/regular/bell.svg?raw';
 import bellSlash from '@phosphor-icons/core/assets/regular/bell-slash.svg?raw';
 import info from '@phosphor-icons/core/assets/regular/info.svg?raw';
+import lock from '@phosphor-icons/core/assets/regular/lock.svg?raw';
 import trash from '@phosphor-icons/core/assets/regular/trash.svg?raw';
 import dotsThreeBold from '@phosphor-icons/core/assets/bold/dots-three-bold.svg?raw';
 
@@ -112,6 +113,7 @@ export const icons = {
     list,
     'pencil-simple': pencilSimple,
     plus,
+    lock,
     trash,
     x
   },

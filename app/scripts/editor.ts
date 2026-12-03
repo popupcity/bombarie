@@ -57,6 +57,7 @@ function init(root: HTMLElement) {
   let offered: string | null = null;
   let leaving = false;
 
+  let sealed = root.dataset.sealed !== undefined;
   const link = document.getElementById('link') as HTMLInputElement | null;
   const [body, source, date, manual, title] = ['body', 'source', 'date', 'manual', 'title'].map((id) => $(id)) as [
     HTMLTextAreaElement,
@@ -125,9 +126,10 @@ function init(root: HTMLElement) {
     if (!link) return;
     const withPictures = pictured();
     const withLink = linkTaken();
-    document.getElementById('link-band')!.hidden = withPictures && !withLink;
+    document.getElementById('link-band')!.hidden = (withPictures || sealed) && !withLink;
+    for (const field of document.querySelectorAll<HTMLElement>('#link-band [data-link-field]')) field.hidden = sealed;
     const tile = document.getElementById('image-dropzone');
-    if (tile) tile.hidden = withLink && !withPictures;
+    if (tile) tile.hidden = sealed || (withLink && !withPictures);
     for (const card of mainCards()) card.hidden = withPictures || !card.dataset.valid;
   }
   const mainCards = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-card]:not([data-reply-link-band] [data-card])')];
@@ -445,6 +447,7 @@ function init(root: HTMLElement) {
         return tile;
       })
     );
+    lockMedia();
     const picture = (name: string) => `/img/${encodeURIComponent(folder)}/${encodeURIComponent(name)}?w=640`;
     $('preview-images').replaceChildren(
       ...names.map((name) =>
@@ -795,10 +798,33 @@ function init(root: HTMLElement) {
   const replyDialog = document.getElementById('reply-delete') as HTMLDialogElement | null;
   let replyIndex = -1;
   const repliesButton = document.getElementById('post-replies') as HTMLButtonElement | null;
+  function seal(on: boolean) {
+    sealed = on;
+    for (const field of [body, source, title, link]) if (field) field.readOnly = on;
+    $('date-open').toggleAttribute('disabled', on);
+    $('lock').hidden = !on;
+    lockSentReplies();
+    lockLink();
+    lockMedia();
+    if (!on) renderImages(readFields(raw));
+  }
+  function lockMedia() {
+    for (const control of document.querySelectorAll<HTMLElement>('#images [data-unused-trigger], #images [data-tile] button:not([title="Rename"])')) if (sealed) control.hidden = true;
+    for (const name of document.querySelectorAll<HTMLButtonElement>('[data-tile] button[title="Rename"]')) name.disabled = sealed;
+    for (const handle of document.querySelectorAll<HTMLElement>('#images [data-full]')) handle.draggable = !sealed;
+    for (const trigger of document.querySelectorAll<HTMLElement>('#images [data-unused-trigger]')) if (!sealed) trigger.hidden = false;
+  }
+  const unlockDialog = document.getElementById('unlock') as HTMLDialogElement | null;
+  $('lock').addEventListener('click', () => unlockDialog?.showModal());
+  document.getElementById('unlock-confirm')?.addEventListener('click', () => {
+    unlockDialog?.close();
+    seal(false);
+  });
   function lockSentReplies() {
     for (const [index, wrapper] of [...(replyBox?.children ?? [])].entries()) {
       if (index >= repliesSent) continue;
-      wrapper.querySelector('textarea')?.setAttribute('readonly', '');
+      const area = wrapper.querySelector('textarea');
+      if (area) area.readOnly = sealed;
       wrapper.querySelector<HTMLButtonElement>('[popovertarget]')?.setAttribute('disabled', '');
       wrapper.querySelector('[data-reply-delay]')?.setAttribute('disabled', '');
       wrapper.querySelector('[data-box-media] label')?.remove();
@@ -806,8 +832,9 @@ function init(root: HTMLElement) {
       if (media && !media.querySelector('li')) media.remove();
       const link = wrapper.querySelector<HTMLInputElement>('[data-reply-link]');
       if (link) {
-        link.readOnly = true;
-        if (link.value === '') wrapper.querySelector<HTMLElement>('[data-reply-link-band]')?.remove();
+        link.readOnly = sealed;
+        wrapper.querySelector<HTMLElement>('[data-reply-link-band]')!.hidden = sealed && link.value === '';
+        wrapper.querySelector<HTMLElement>('[data-link-field]')!.hidden = sealed;
       }
       for (const button of wrapper.querySelectorAll<HTMLElement>('[data-tile] button:not([title="Rename"])')) button.hidden = true;
     }
@@ -1034,6 +1061,7 @@ function init(root: HTMLElement) {
   });
   link?.addEventListener('change', () => void showCard());
   void showCard();
+  seal(sealed);
   manual.addEventListener('input', () => edit(withManual(raw, manual.checked)));
   for (const option of document.querySelectorAll<HTMLElement>('[data-mode]')) {
     option.addEventListener('click', () => {
@@ -1070,7 +1098,7 @@ function init(root: HTMLElement) {
     const wrapper = from?.closest('[data-reply]');
     return wrapper?.querySelector('[data-box-media] label') ? wrapper : undefined;
   };
-  const addTo = (files: File[], reply: Element | undefined) => !reply && linkTaken() ? undefined : void addImages(reply ? files.filter((file) => file.type !== 'application/pdf') : files, reply);
+  const addTo = (files: File[], reply: Element | undefined) => sealed || (!reply && linkTaken()) ? undefined : void addImages(reply ? files.filter((file) => file.type !== 'application/pdf') : files, reply);
   const droppable = (file: File): boolean => file.type.startsWith('image/') || $<HTMLInputElement>('image-input').accept.split(',').includes(file.type);
   root.addEventListener('drop', (event) => {
     depth = 0;

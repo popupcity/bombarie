@@ -13,8 +13,10 @@ const { id, value = '', reply = false } = Astro.props;
 ---
 
 <div {...reply ? { 'data-reply-link-band': true } : { id: 'link-band' }} class:list={[BAND, 'flex flex-col gap-4']}>
-  <Field label="Link" for={id}>
-    <Input id={id} type="url" label="Link" value={value} placeholder="https://" data-reply-link={reply ? '' : undefined} {...quiet} />
-  </Field>
+  <div data-link-field>
+    <Field label="Link" for={id}>
+      <Input id={id} type="url" label="Link" value={value} placeholder="https://" data-reply-link={reply ? '' : undefined} {...quiet} />
+    </Field>
+  </div>
   <LinkCard link={value} />
 </div>
