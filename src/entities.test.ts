@@ -43,7 +43,7 @@ test('bad entity notes are reported and do not hide the good ones', () => {
       'good.md': '---\nname: Good\n---\n',
       'typo.md': '---\nname: Typo\nlinkedln: urn:li:organization:1\n---\n',
       'bad-urn.md': '---\nname: Bad urn\nlinkedin: nope\n---\n',
-      'bad-handle.md': '---\nname: Bad handle\ninstagram: "@popupcity"\n---\n',
+      'bad-username.md': '---\nname: Bad username\ninstagram: "@popupcity"\n---\n',
       'a-b.md': '---\nname: A|B\n---\n',
       'no-name.md': ''
     })

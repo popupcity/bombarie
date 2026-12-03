@@ -24,6 +24,7 @@ import ZoneSelect from '../components/ZoneSelect.astro';
 import Heading from '@popupcity/ui/src/components/Heading.astro';
 import { BY_PHOTO, initialOf } from '../lib/ui.ts';
 import Shell from '../layouts/Shell.astro';
+import CopyField from '../components/CopyField.astro';
 import { passkeys, secret, users } from '../lib/auth.ts';
 import { root } from '../lib/data.ts';
 import { setOutcome, takeOutcome } from '../lib/connect.ts';
@@ -91,7 +92,7 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
                   <form method="post" class="flex items-center gap-3">
                     <input type="hidden" name="name" value={name} />
                     <ChoiceMenu id={`role-${name}`} submit disableActive label={cap(role)} tone={tone[role] ?? 'ink'} options={[...roles.map(([value, text]) => ({ label: cap(value), text, active: role === value, attrs: { name: 'role', value } }))]} />
-                    <Button type="submit" name="invite" value="1" variant="outline" size="sm">Invite link</Button>
+                    <Button type="submit" name="invite" value="1" variant="outline">Invite link</Button>
                     <TrashButton type="submit" name="remove" value="1" label={`Remove ${name}`} title="Remove" />
                   </form>
                 </Card>
@@ -112,7 +113,7 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
           <DialogShell id="invite">
             <div class="flex flex-col gap-4" data-invite-open>
               <Heading variant="card" as="h2" id="invite-title">Link for {inviteFor}</Heading>
-              <Input id="invite-link" label="Invite link" value={inviteLink} readonly onfocus="this.select()" />
+              <CopyField id="invite-link" label="Invite link" value={inviteLink} />
               <Text variant="small" class="text-ink-soft">One hour, one use.</Text>
               <div class="flex justify-end">
                 <form method="dialog"><Button type="submit" autofocus>Done</Button></form>
@@ -170,6 +171,7 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
       };
       showInvite();
       document.addEventListener(SWAPPED, showInvite);
+
       const zone = document.getElementById('timezone') as HTMLSelectElement | null;
       const save = document.getElementById('zone-save') as HTMLButtonElement | null;
       const kept = zone?.value;

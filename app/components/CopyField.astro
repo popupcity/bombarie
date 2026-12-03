@@ -1,0 +1,19 @@
+---
+import Button from '@popupcity/ui/src/components/Button.astro';
+import Input from '@popupcity/ui/src/components/Input.astro';
+import { quiet } from '../lib/ui.ts';
+
+interface Props {
+  id: string;
+  label: string;
+  value: string;
+}
+const { id, label, value } = Astro.props;
+---
+
+<div class="flex items-center gap-3">
+  <div class="min-w-0 flex-1">
+    <Input id={id} label={label} value={value} readonly onfocus="this.select()" {...quiet} />
+  </div>
+  <Button type="button" variant="outline" data-copy={id}>Copy</Button>
+</div>

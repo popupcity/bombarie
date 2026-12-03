@@ -42,7 +42,7 @@ const { linkedin, instagram, threads = '', bluesky = '', error = '' } = Astro.pr
       <Input id="threads" name="threads" label="Threads" value={threads} placeholder="@username" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
     </Field>
     <Field label="Bluesky" for="bluesky">
-      <Input id="bluesky" name="bluesky" label="Bluesky" value={bluesky} placeholder="name.bsky.social" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
+      <Input id="bluesky" name="bluesky" label="Bluesky" value={bluesky} placeholder="@name.bsky.social" autocomplete="off" data-bwignore data-1p-ignore data-lpignore="true" />
     </Field>
   </div>
   <Button slot="actions" type="submit" data-pending="Saving…">Save</Button>

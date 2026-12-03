@@ -4,7 +4,7 @@ import Button from '@popupcity/ui/src/components/Button.astro';
 import Chip from '../../components/Chip.astro';
 import { connectBluesky } from '../../../src/bluesky.ts';
 import { connectProblem } from '../../../src/connect.ts';
-import { channelInfos, channelPosts, loadChannels, removeChannel, renameChannel, setFeed, setHandle } from '../../../src/channels.ts';
+import { channelInfos, channelPosts, loadChannels, removeChannel, renameChannel, setFeed, setUsername } from '../../../src/channels.ts';
 import { appsPath, readApp, readTokens, tokensPath } from '../../../src/secrets.ts';
 import { readFeed, refreshFeed } from '../../../src/feed.ts';
 import { listSites, saveUmami } from '../../../src/umami.ts';
@@ -45,13 +45,13 @@ if (Astro.request.method === 'POST') {
       const text = (name: string) => String(form.get(name) ?? '');
       const messages: string[] = ['Saved.'];
       await renameChannel(root, key, text('name'));
-      if (channel.platform === 'instagram') await setHandle(root, key, text('handle'));
+      if (channel.platform === 'instagram') await setUsername(root, key, text('username'));
       if (channel.platform === 'bluesky') {
         const password = text('blueskyPassword');
         if (password !== '' && !/^•+$/.test(password)) {
-          const done = await connectBluesky({ root, name: key, handle: text('handle'), password, tokens: tokensPath(), fetchImpl: fetch });
-          messages[0] = `Connected as @${done.handle}.`;
-        } else if (text('handle').trim().replace(/^@/, '') !== (channel.handle ?? '')) throw new Error('fill in the app password again to change the handle');
+          const done = await connectBluesky({ root, name: key, username: text('username'), password, tokens: tokensPath(), fetchImpl: fetch });
+          messages[0] = `Connected as @${done.username}.`;
+        } else if (text('username').trim().replace(/^@/, '') !== (channel.username ?? '')) throw new Error('fill in the app password again to change the username');
       }
       if (channel.platform === 'website' && text('feed').trim() === '' && text('umami').trim() === '') throw new Error('fill in a feed address or an Umami address');
       if (form.has('feed')) {
@@ -180,7 +180,7 @@ const EXPORTS = 'Download these in the statistics of your Substack and drop them
       </div>
     </header>
     {toast && <div hidden data-toast={toast.text} data-tone={toast.tone} />}
-    <ChannelForm formId="channel-form" platform={channel.platform} handle={channel.handle ?? ''} keySaved={Boolean(tokens[key])} feed={channel.feed ?? ''} umami={website ? { address: (failure ? typed : undefined) ?? channel.umami ?? '', keySaved: Boolean(tokens[key]), sites, site: channel.site } : undefined} setup={fit && !bluesky ? { clientId: savedId ?? '', secretSaved: savedId !== null, configId: savedConfig, redirectUri } : undefined} remove={{ id: 'delete-channel', label: 'Delete channel', blocked: inUse > 0 ? `${inUse} ${inUse === 1 ? 'post uses' : 'posts use'} this channel, so it cannot be deleted.` : undefined }}>
+    <ChannelForm formId="channel-form" platform={channel.platform} username={channel.username ?? ''} keySaved={Boolean(tokens[key])} feed={channel.feed ?? ''} umami={website ? { address: (failure ? typed : undefined) ?? channel.umami ?? '', keySaved: Boolean(tokens[key]), sites, site: channel.site } : undefined} setup={fit && !bluesky ? { clientId: savedId ?? '', secretSaved: savedId !== null, configId: savedConfig, redirectUri } : undefined} remove={{ id: 'delete-channel', label: 'Delete channel', blocked: inUse > 0 ? `${inUse} ${inUse === 1 ? 'post uses' : 'posts use'} this channel, so it cannot be deleted.` : undefined }}>
       <input slot="top" type="hidden" name="intent" value="save" />
       <div slot="identity" class={`${STATIC_CHIP} pl-1`}>
         <ChannelMark channel={info} size="lg" on="surface" />

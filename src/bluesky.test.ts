@@ -11,7 +11,7 @@ import { collectBluesky, readStats } from './stats.ts';
 import { ProviderError } from './types.ts';
 import type { Channel, Post, SendContext } from './types.ts';
 
-const channel: Channel = { platform: 'bluesky', handle: 'pop.bsky.social' };
+const channel: Channel = { platform: 'bluesky', username: 'pop.bsky.social' };
 const credentials = { accessToken: 'app-password', accountId: 'did:plc:pop' };
 const post = (extra: Partial<Post> = {}): Post => ({ id: 'a/b.md', channel: 'pop', type: null, status: 'planned', manual: false, date: new Date(), images: [], mentions: {}, text: 'Hello', ...extra });
 
@@ -33,7 +33,7 @@ function setup(media: Record<string, Uint8Array> = {}) {
     const headers = (init?.headers ?? {}) as Record<string, string>;
     const raw = init?.body;
     calls.push({ name, method: init?.method ?? 'GET', body: typeof raw === 'string' ? JSON.parse(raw) : {}, query: parsed.searchParams, auth: headers.Authorization ?? null });
-    if (name === 'com.atproto.server.createSession') return Response.json({ accessJwt: 'jwt', did: 'did:plc:pop', handle: 'pop.bsky.social' });
+    if (name === 'com.atproto.server.createSession') return Response.json({ accessJwt: 'jwt', did: 'did:plc:pop', username: 'pop.bsky.social' });
     if (name === 'com.atproto.identity.resolveHandle') return parsed.searchParams.get('handle') === 'joop.bsky.social' ? Response.json({ did: 'did:plc:joop' }) : Response.json({ error: 'InvalidRequest', message: 'unable to resolve' }, { status: 400 });
     if (name === 'com.atproto.repo.uploadBlob') return Response.json({ blob: { $type: 'blob', size: 1 } });
     if (name === 'com.atproto.repo.createRecord') {
@@ -55,7 +55,7 @@ function setup(media: Record<string, Uint8Array> = {}) {
 
 test('a link and a mention become facets with byte positions, after text that takes more than one byte a character', async () => {
   const text = 'Café ☕ @joop.bsky.social wrote https://popupcity.net/a, and www.example.com. @nobody.example stays plain';
-  const found = await facetsOf(text, async (handle) => (handle === 'joop.bsky.social' ? 'did:plc:joop' : null));
+  const found = await facetsOf(text, async (username) => (username === 'joop.bsky.social' ? 'did:plc:joop' : null));
   const bytes = new TextEncoder().encode(text);
   const slice = (facet: (typeof found)[number]): string => new TextDecoder().decode(bytes.slice(facet.index.byteStart, facet.index.byteEnd));
   assert.deepEqual(found.map(slice), ['@joop.bsky.social', 'https://popupcity.net/a', 'www.example.com']);
@@ -71,7 +71,7 @@ test('a post is checked against the limits of Bluesky', () => {
   assert.deepEqual(bluesky.validate(post({ text: '🙂'.repeat(300) }), channel), []);
   assert.match(bluesky.validate(post({ text: '👩‍👩‍👧‍👦'.repeat(300) }), channel).join(), /3000 bytes/);
   assert.match(bluesky.validate(post({ text: 'x'.repeat(301) }), channel).join(), /over 300 characters/);
-  assert.match(bluesky.validate(post(), { platform: 'bluesky' }).join(), /no Bluesky handle/);
+  assert.match(bluesky.validate(post(), { platform: 'bluesky' }).join(), /no Bluesky username/);
   assert.match(bluesky.validate(post({ images: ['a.pdf'] }), channel).join(), /PDF/);
   assert.match(bluesky.validate(post({ images: ['a.mp4'] }), channel).join(), /video/);
   assert.match(bluesky.validate(post({ images: ['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg'] }), channel).join(), /more than 4 images/);
@@ -167,7 +167,7 @@ test('posts and replies are removed by their record key, and errors keep their k
   assert.deepEqual([await kind(401, 'AuthenticationRequired'), await kind(429, 'RateLimitExceeded'), await kind(502, 'Upstream'), await kind(400, 'InvalidRequest')], ['auth', 'rate', 'transient', 'invalid']);
 });
 
-test('connecting checks the app password, keeps the account id and the handle Bluesky gives, and saves the picture', async () => {
+test('connecting checks the app password, keeps the account id and the username Bluesky gives, and saves the picture', async () => {
   const root = mkdtempSync(join(tmpdir(), 'bluesky-'));
   mkdirSync(join(root, 'channels'), { recursive: true });
   writeFileSync(join(root, 'channels', 'channels.yml'), 'pop-bluesky:\n  platform: bluesky\n');
@@ -176,18 +176,18 @@ test('connecting checks the app password, keeps the account id and the handle Bl
   const fetchImpl = (async (url: string, init?: RequestInit) => {
     if (String(url).includes('createSession')) {
       const given = JSON.parse(String(init?.body));
-      return given.password === 'good' ? Response.json({ accessJwt: 'jwt', did: 'did:plc:pop', handle: 'pop.bsky.social' }) : Response.json({ error: 'AuthenticationRequired', message: 'Invalid identifier or password' }, { status: 401 });
+      return given.password === 'good' ? Response.json({ accessJwt: 'jwt', did: 'did:plc:pop', username: 'pop.bsky.social' }) : Response.json({ error: 'AuthenticationRequired', message: 'Invalid identifier or password' }, { status: 401 });
     }
     if (String(url).includes('getProfile')) return Response.json({ avatar: 'https://cdn.bsky.app/img/avatar/x.jpg' });
     if (String(url).startsWith('https://cdn.bsky.app/')) return new Response(new Uint8Array(picture), { headers: { 'content-type': 'image/jpeg' } });
     return Response.json({});
   }) as unknown as typeof fetch;
-  await assert.rejects(connectBluesky({ root, name: 'pop-bluesky', handle: '@Pop.Bsky.Social', password: 'bad', tokens, fetchImpl }), /Invalid identifier or password/);
-  const done = await connectBluesky({ root, name: 'pop-bluesky', handle: '@Pop.Bsky.Social', password: 'good', tokens, fetchImpl });
-  assert.equal(done.handle, 'pop.bsky.social');
+  await assert.rejects(connectBluesky({ root, name: 'pop-bluesky', username: '@Pop.Bsky.Social', password: 'bad', tokens, fetchImpl }), /Invalid identifier or password/);
+  const done = await connectBluesky({ root, name: 'pop-bluesky', username: '@Pop.Bsky.Social', password: 'good', tokens, fetchImpl });
+  assert.equal(done.username, 'pop.bsky.social');
   assert.match(done.avatar, /avatar saved/);
   assert.deepEqual((await readTokens(tokens))['pop-bluesky'], { accessToken: 'good', accountId: 'did:plc:pop' });
-  assert.match(readFileSync(join(root, 'channels', 'channels.yml'), 'utf8'), /handle: pop\.bsky\.social/);
+  assert.match(readFileSync(join(root, 'channels', 'channels.yml'), 'utf8'), /username: pop\.bsky\.social/);
 });
 
 test('statistics keep the followers of the day and the numbers of each post, without the reposts of others', async () => {
@@ -202,7 +202,7 @@ test('statistics keep the followers of the day and the numbers of each post, wit
   assert.deepEqual(readStats(root, 'pop-bluesky', 'posts').map((row) => [row.url, row.text, row.likes, row.replies, row.reposts]), [['https://bsky.app/profile/pop.bsky.social/post/a', 'Post a', '3', '1', '2']]);
 });
 
-test('the preview counts graphemes against 300, turns an entity into its handle and takes replies', () => {
+test('the preview counts graphemes against 300, turns an entity into its username and takes replies', () => {
   const entities = new Map([['joop', { name: 'Joop', slug: 'joop', bluesky: 'joop.bsky.social' }], ['pop', { name: 'Pop', slug: 'pop' }]]);
   const shown = preview('Hi [[Joop]] and [[Pop]] 🇳🇱\n---\nlater', 'bluesky', entities);
   assert.equal(shown.limit, 300);
@@ -217,10 +217,10 @@ test('a link and pictures cannot be combined on Bluesky, Facebook or Threads', a
   const { facebook } = await import('./facebook.ts');
   const { threads } = await import('./threads.ts');
   const both = post({ link: 'https://example.com/a', images: ['a.jpg'] });
-  const page: Channel = { platform: 'facebook', page: '1', handle: 'x' };
+  const page: Channel = { platform: 'facebook', page: '1', username: 'x' };
   const holds = (issues: string[]) => issues.some((issue) => issue.includes('a link and pictures cannot be combined'));
   assert.ok(holds(bluesky.validate(both, channel)));
   assert.ok(holds(facebook.validate(both, page)));
-  assert.ok(holds(threads.validate(both, { platform: 'threads', handle: 'x' })));
+  assert.ok(holds(threads.validate(both, { platform: 'threads', username: 'x' })));
   assert.ok(!holds(bluesky.validate(post({ link: 'https://example.com/a' }), channel)));
 });

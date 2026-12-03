@@ -23,7 +23,7 @@ test('@ in an e-mail address, before more letters or for an unknown name is left
 });
 
 test('what the editor shows round-trips to the same text', () => {
-  const body = 'Eindelijk! [[Pop-Up City]] en [[Poppo]], zie [[Niemand]].\nTweede regel met @handle.';
+  const body = 'Eindelijk! [[Pop-Up City]] en [[Poppo]], zie [[Niemand]].\nTweede regel met @username.';
   assert.equal(fromEdit(toEdit(body, entities), entities), body);
 });
 

@@ -49,7 +49,7 @@ export const instagram: Provider = {
   validate(post: Post, channel: Channel): string[] {
     if (post.replies?.length) return ['Instagram does not take replies; remove the parts after the first ---'];
     const issues: string[] = [];
-    if (!channel.handle) issues.push('this channel is not linked to an Instagram account yet; use Connect on the Channels page');
+    if (!channel.username) issues.push('this channel is not linked to an Instagram account yet; use Connect on the Channels page');
     if (post.images.length === 0) issues.push('an Instagram post needs an image or a video');
     if (post.images.some(isDocument)) issues.push('Instagram does not take a PDF');
     const videos = post.images.filter(isVideo);

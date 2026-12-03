@@ -6,7 +6,7 @@ import { PLATFORM_LABEL } from './types.ts';
 import type { Platform } from './types.ts';
 
 interface Segment {
-  kind: 'text' | 'mention' | 'link' | 'handle' | 'plain' | 'unknown';
+  kind: 'text' | 'mention' | 'link' | 'username' | 'plain' | 'unknown';
   text: string;
 }
 
@@ -33,7 +33,7 @@ const xLength = (text: string): number =>
     return sum + [...segment].reduce((width, character) => width + (X_NARROW.test(character) ? 1 : 2), 0);
   }, 0);
 
-type Chunk = { kind: 'text' | 'handle' | 'plain' | 'unknown'; text: string };
+type Chunk = { kind: 'text' | 'username' | 'plain' | 'unknown'; text: string };
 
 export function preview(body: string, platform: Platform, entities: Entities): Preview {
   const [first = '', ...later] = splitParts(body);
@@ -74,9 +74,9 @@ function previewPart(body: string, platform: Platform, entities: Entities): Prev
       chunks.push({ kind: 'unknown', text: match[0] });
       notes.push(`unknown entity [[${raw}]]; add it under Entities`);
     } else if ((platform === 'instagram' || platform === 'threads') && entity.instagram) {
-      chunks.push({ kind: 'handle', text: `@${entity.instagram}` });
+      chunks.push({ kind: 'username', text: `@${entity.instagram}` });
     } else if (platform === 'bluesky' && entity.bluesky) {
-      chunks.push({ kind: 'handle', text: `@${entity.bluesky}` });
+      chunks.push({ kind: 'username', text: `@${entity.bluesky}` });
     } else if (platform === 'linkedin' && entity.linkedin) {
       mentions[entity.name] = entity.linkedin;
       chunks.push({ kind: 'text', text: entity.name });

@@ -45,9 +45,9 @@ export function loadChannels(root: string): Channels {
       if (typeof value.name !== 'string' || value.name.trim() === '') throw new Error(`${name}: name must be a non-empty string`);
       channel.name = value.name.trim();
     }
-    if (value.handle !== undefined) {
-      if (typeof value.handle !== 'string' || !/^[A-Za-z0-9._]+$/.test(value.handle)) throw new Error(`${name}: handle must be a name without @`);
-      channel.handle = value.handle;
+    if (value.username !== undefined) {
+      if (typeof value.username !== 'string' || !/^[A-Za-z0-9._]+$/.test(value.username)) throw new Error(`${name}: username must be a name without @`);
+      channel.username = value.username;
     }
     if (value.page !== undefined) {
       if (typeof value.page !== 'string' && typeof value.page !== 'number') throw new Error(`${name}: page must be a Facebook page id`);
@@ -141,12 +141,12 @@ export function channelPosts(root: string, key: string): number {
   return count;
 }
 
-export async function setHandle(root: string, key: string, handle: string): Promise<void> {
-  const clean = handle.trim().replace(/^@/, '');
+export async function setUsername(root: string, key: string, username: string): Promise<void> {
+  const clean = username.trim().replace(/^@/, '');
   if (clean === '') return;
-  if (!/^[A-Za-z0-9._]+$/.test(clean)) throw new Error('a handle has letters, numbers, dots and underscores only');
+  if (!/^[A-Za-z0-9._]+$/.test(clean)) throw new Error('a username has letters, numbers, dots and underscores only');
   if (!(key in loadChannels(root))) throw new Error('unknown channel');
-  await setChannelField(root, key, 'handle', clean);
+  await setChannelField(root, key, 'username', clean);
 }
 
 export async function setFeed(root: string, key: string, address: string): Promise<void> {
@@ -191,7 +191,7 @@ export function channelInfos(channels: Channels): ChannelInfo[] {
   const infos = Object.entries(channels).map(([name, a]) => {
     const label = a.name ?? name;
     const avatar = a.avatar ?? lent.get(label.toLowerCase());
-    return { name, platform: a.platform, label, ...(avatar !== undefined && { avatar }), ...(a.handle !== undefined && { handle: a.handle }) };
+    return { name, platform: a.platform, label, ...(avatar !== undefined && { avatar }), ...(a.username !== undefined && { username: a.username }) };
   });
   return infos.sort((a, b) => a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }) || PLATFORMS.indexOf(a.platform) - PLATFORMS.indexOf(b.platform));
 }

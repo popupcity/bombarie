@@ -22,7 +22,7 @@ const MENTION = /(^|[\s(])@((?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)+
 interface Session {
   jwt: string;
   did: string;
-  handle: string;
+  username: string;
 }
 
 interface Ref {
@@ -78,17 +78,17 @@ async function xrpc(context: Fetching, what: string, name: string, request: Requ
 
 export const readPublic = (fetchImpl: typeof fetch, what: string, name: string, query: Record<string, string>): Promise<Record<string, unknown>> => xrpc({ fetch: fetchImpl }, what, name, { query, host: PUBLIC_HOST });
 
-async function login(context: Fetching, handle: string | undefined, credentials: Credentials): Promise<Session> {
-  const identifier = handle ?? credentials.accountId;
-  if (!identifier) throw new ProviderError('this channel has no Bluesky handle; fill it in on the channel page', 'invalid');
+async function login(context: Fetching, username: string | undefined, credentials: Credentials): Promise<Session> {
+  const identifier = username ?? credentials.accountId;
+  if (!identifier) throw new ProviderError('this channel has no Bluesky username; fill it in on the channel page', 'invalid');
   const data = await xrpc(context, 'Bluesky sign-in', 'com.atproto.server.createSession', { json: { identifier, password: credentials.accessToken } });
   if (typeof data.accessJwt !== 'string' || typeof data.did !== 'string') throw new ProviderError('Bluesky sign-in returned no session', 'invalid');
-  return { jwt: data.accessJwt, did: data.did, handle: typeof data.handle === 'string' ? data.handle : identifier };
+  return { jwt: data.accessJwt, did: data.did, username: typeof data.handle === 'string' ? data.handle : identifier };
 }
 
 const rkeyOf = (uri: string): string => uri.split('/').at(-1) ?? '';
 
-export const profileUrl = (handle: string, uri: string): string => `https://bsky.app/profile/${handle}/post/${rkeyOf(uri)}`;
+export const profileUrl = (username: string, uri: string): string => `https://bsky.app/profile/${username}/post/${rkeyOf(uri)}`;
 
 const bytes = new TextEncoder();
 const offset = (text: string, index: number): number => bytes.encode(text.slice(0, index)).length;
@@ -98,7 +98,7 @@ export interface Facet {
   features: ({ $type: 'app.bsky.richtext.facet#link'; uri: string } | { $type: 'app.bsky.richtext.facet#mention'; did: string })[];
 }
 
-export async function facetsOf(text: string, resolve: (handle: string) => Promise<string | null>): Promise<Facet[]> {
+export async function facetsOf(text: string, resolve: (username: string) => Promise<string | null>): Promise<Facet[]> {
   const found: Facet[] = [];
   for (const match of text.matchAll(MENTION)) {
     const start = match.index + (match[1] ?? '').length;
@@ -112,10 +112,10 @@ export async function facetsOf(text: string, resolve: (handle: string) => Promis
   return found.sort((a, b) => a.index.byteStart - b.index.byteStart);
 }
 
-function resolver(context: Fetching): (handle: string) => Promise<string | null> {
+function resolver(context: Fetching): (username: string) => Promise<string | null> {
   const known = new Map<string, string | null>();
-  return async (handle) => {
-    const key = handle.toLowerCase();
+  return async (username) => {
+    const key = username.toLowerCase();
     if (!known.has(key)) {
       try {
         const data = await xrpc(context, 'Bluesky handle lookup', 'com.atproto.identity.resolveHandle', { query: { handle: key }, host: PUBLIC_HOST });
@@ -183,7 +183,7 @@ async function chain(context: Fetching, session: Session, root: Ref, from: Ref, 
 
 async function removeRecord(uri: string, channel: Channel, credentials: Credentials, fetchImpl: typeof fetch): Promise<void> {
   const context = { fetch: fetchImpl };
-  const session = await login(context, channel.handle, credentials);
+  const session = await login(context, channel.username, credentials);
   await xrpc(context, 'Bluesky delete', 'com.atproto.repo.deleteRecord', { token: session.jwt, json: { repo: session.did, collection: POST, rkey: rkeyOf(uri) } });
 }
 
@@ -192,7 +192,7 @@ export const bluesky: Provider = {
 
   validate(post: Post, channel: Channel): string[] {
     const issues: string[] = [];
-    if (!channel.handle) issues.push('this channel has no Bluesky handle yet; fill it in on the Channels page');
+    if (!channel.username) issues.push('this channel has no Bluesky username yet; fill it in on the Channels page');
     if (post.text === '' && post.images.length === 0) issues.push('post needs text or a picture');
     if (graphemeCount(post.text) > MAX_GRAPHEMES) issues.push(`text is over ${MAX_GRAPHEMES} characters`);
     if (bytes.encode(post.text).length > MAX_BYTES) issues.push(`text is over ${MAX_BYTES} bytes`);
@@ -212,7 +212,7 @@ export const bluesky: Provider = {
   },
 
   async send(post: Post, channel: Channel, credentials: Credentials, context: SendContext): Promise<SendResult> {
-    const session = await login(context, channel.handle, credentials);
+    const session = await login(context, channel.username, credentials);
     const lookup = resolver(context);
     const record: Record<string, unknown> = { text: post.text, facets: await facetsOf(post.text, lookup) };
     if (post.images.length > 0) {
@@ -239,7 +239,7 @@ export const bluesky: Provider = {
     const done = await chain(context, session, made, made, replies, 0);
     return {
       id: made.uri,
-      url: profileUrl(session.handle, made.uri),
+      url: profileUrl(session.username, made.uri),
       ...(done.warning !== undefined && { warning: `Posted, but ${done.warning}` }),
       ...(replies.length > 0 && { replies: { count: done.sent, ids: done.ids, ...(done.last !== undefined && { last: done.last }) } })
     };
@@ -247,7 +247,7 @@ export const bluesky: Provider = {
 
   async reply(input, channel, credentials, fetchImpl): Promise<ReplyResult> {
     const context = { fetch: fetchImpl };
-    const session = await login(context, channel.handle, credentials);
+    const session = await login(context, channel.username, credentials);
     const root = await refOf(context, session, input.remoteId);
     const from = input.last && input.last !== input.remoteId ? await refOf(context, session, input.last) : root;
     return chain(context, session, root, from, input.texts, input.offset);
@@ -259,18 +259,18 @@ export const bluesky: Provider = {
 };
 
 export interface BlueskyConnected {
-  handle: string;
+  username: string;
   avatar: string;
 }
 
-export async function connectBluesky(args: { root: string; name: string; handle: string; password: string; tokens: string; fetchImpl?: typeof fetch }): Promise<BlueskyConnected> {
+export async function connectBluesky(args: { root: string; name: string; username: string; password: string; tokens: string; fetchImpl?: typeof fetch }): Promise<BlueskyConnected> {
   const fetchImpl = args.fetchImpl ?? fetch;
-  const typed = args.handle.trim().replace(/^@/, '').toLowerCase();
-  if (typed === '') throw new Error('fill in the Bluesky handle');
+  const typed = args.username.trim().replace(/^@/, '').toLowerCase();
+  if (typed === '') throw new Error('fill in the Bluesky username');
   if (args.password === '') throw new Error('fill in an app password');
   const session = await login({ fetch: fetchImpl }, typed, { accessToken: args.password });
   await writeToken(args.tokens, args.name, { accessToken: args.password, accountId: session.did });
-  await setChannelField(args.root, args.name, 'handle', session.handle);
+  await setChannelField(args.root, args.name, 'username', session.username);
   let avatar = 'Bluesky returned no profile picture';
   try {
     const profile = await xrpc({ fetch: fetchImpl }, 'Bluesky profile', 'app.bsky.actor.getProfile', { query: { actor: session.did }, host: PUBLIC_HOST });
@@ -278,5 +278,5 @@ export async function connectBluesky(args: { root: string; name: string; handle:
   } catch (err) {
     avatar = `avatar not saved: ${err instanceof Error ? err.message : String(err)}`;
   }
-  return { handle: session.handle, avatar };
+  return { username: session.username, avatar };
 }

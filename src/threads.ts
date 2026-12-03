@@ -54,7 +54,7 @@ export const threads: Provider = {
 
   validate(post: Post, channel: Channel): string[] {
     const issues: string[] = [];
-    if (!channel.handle) issues.push('this channel is not linked to a Threads account yet; use Connect on the Channels page');
+    if (!channel.username) issues.push('this channel is not linked to a Threads account yet; use Connect on the Channels page');
     if (post.text === '' && post.images.length === 0) issues.push('post needs text or a picture');
     if (post.text.length > MAX_CHARS) issues.push(`text is over ${MAX_CHARS} characters`);
     if (post.images.some(isDocument)) issues.push('Threads does not take a PDF');
@@ -211,10 +211,10 @@ export async function finishThreads(args: {
   const profile = await json(await fetchImpl(`${THREADS_GRAPH}/me?${new URLSearchParams({ fields: 'id,username', access_token: token })}`), 'profile');
   const username = typeof profile.username === 'string' ? profile.username : '';
   if (!username) throw new Error('Threads returned no username for this login');
-  if (args.channel.handle && args.channel.handle !== username) throw new Error(`this login is @${username}, not @${args.channel.handle}; nothing was saved`);
+  if (args.channel.username && args.channel.username !== username) throw new Error(`this login is @${username}, not @${args.channel.username}; nothing was saved`);
   const accountId = typeof profile.id === 'string' && profile.id !== '' ? profile.id : String(userId);
   await writeToken(args.tokens, args.name, { accessToken: token, accountId, expiresAt });
-  if (!args.channel.handle) await setChannelField(args.root, args.name, 'handle', username);
+  if (!args.channel.username) await setChannelField(args.root, args.name, 'username', username);
 
   let avatar = 'Threads returned no profile picture';
   try {

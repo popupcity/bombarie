@@ -109,7 +109,7 @@ const places = sharesOf(picked.map((channel) => audienceRows.get(channel.info.na
 const first = [daily[0]?.date, ...own.map((line) => line[0]?.date)].filter((date) => date !== undefined).sort()[0] ?? ymd(now);
 const time = timeline(first > from ? first : from, ymd(now), unit);
 const top = topPosts([...picked.map((channel) => ({ channel: channel.info.name, platform: channel.info.platform, posts: [...channel.posts, ...channel.stories] })), ...articles], sort, from);
-const ownNames = new Set(channelInfos(channels).flatMap((info) => [info.label, channels[info.name]?.handle ?? '']).map((name) => name.replace(/^@/, '').toLowerCase()).filter(Boolean));
+const ownNames = new Set(channelInfos(channels).flatMap((info) => [info.label, channels[info.name]?.username ?? '']).map((name) => name.replace(/^@/, '').toLowerCase()).filter(Boolean));
 const tagFiles = measured.map((channel) => ({ info: channel.info, rows: readStats(root, channel.info.name, 'tags') }));
 const tagging = tagFiles.some((file) => file.rows.length > 0);
 const tags = tagFiles

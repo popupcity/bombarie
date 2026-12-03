@@ -129,7 +129,7 @@ export interface InstagramConnected {
   username: string;
   name?: string;
   expiresAt?: Date;
-  handleWritten: boolean;
+  usernameWritten: boolean;
   avatar: string;
 }
 
@@ -175,13 +175,13 @@ export async function finishInstagram(args: MetaArgs): Promise<InstagramConnecte
   if (accounts.length === 0) {
     throw new Error('Meta shared no Instagram account with this login. In the Meta dialog choose the business portfolio and the Instagram account; if the app and the account are in the same portfolio, assign the account to the app in Business Settings. Nothing was saved');
   }
-  const account = args.channel.handle ? accounts.find((candidate) => candidate.username === args.channel.handle) : accounts.length === 1 ? accounts[0] : undefined;
+  const account = args.channel.username ? accounts.find((candidate) => candidate.username === args.channel.username) : accounts.length === 1 ? accounts[0] : undefined;
   if (!account || !account.id || !account.username) {
     const names = accounts.map((candidate) => `@${candidate.username}`).join(', ');
-    throw new Error(args.channel.handle ? `none of the shared accounts (${names}) is @${args.channel.handle}; nothing was saved` : `several accounts were shared (${names}); set the handle of this channel first. Nothing was saved`);
+    throw new Error(args.channel.username ? `none of the shared accounts (${names}) is @${args.channel.username}; nothing was saved` : `several accounts were shared (${names}); set the username of this channel first. Nothing was saved`);
   }
   await writeToken(args.tokens, args.name, { accessToken: token, accountId: account.id, ...(expiresAt && { expiresAt }) });
-  if (!args.channel.handle) await setChannelField(args.root, args.name, 'handle', account.username);
+  if (!args.channel.username) await setChannelField(args.root, args.name, 'username', account.username);
   let avatar = 'Instagram returned no profile picture';
   if (account.profile_picture_url) {
     try {
@@ -190,7 +190,7 @@ export async function finishInstagram(args: MetaArgs): Promise<InstagramConnecte
       avatar = `avatar not saved: ${err instanceof Error ? err.message : String(err)}`;
     }
   }
-  return { username: account.username, ...(account.name && { name: account.name }), ...(expiresAt && { expiresAt }), handleWritten: !args.channel.handle, avatar };
+  return { username: account.username, ...(account.name && { name: account.name }), ...(expiresAt && { expiresAt }), usernameWritten: !args.channel.username, avatar };
 }
 
 export interface FacebookConnected {

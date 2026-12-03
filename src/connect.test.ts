@@ -151,7 +151,7 @@ test('metaAuthorizeUrl uses the configuration id and no scope', () => {
   assert.equal(url.searchParams.get('client_id'), 'app');
 });
 
-test('finishInstagram saves the system-user token without expiry, the account id and the handle', async () => {
+test('finishInstagram saves the system-user token without expiry, the account id and the username', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'social-ig-'));
   mkdirSync(join(dir, 'channels'), { recursive: true });
   writeFileSync(join(dir, 'channels', 'channels.yml'), 'pop-instagram:\n  platform: instagram\n  name: Pop\n');
@@ -159,18 +159,18 @@ test('finishInstagram saves the system-user token without expiry, the account id
   const done = await finishInstagram({ root: dir, name: 'pop-instagram', channel, clientId: 'a', clientSecret: 's', code: 'abc', redirectUri: 'r', tokens: join(dir, 'tokens.json'), now, fetchImpl: instagramFetch([{ id: '178', username: 'popupcity' }]) });
   assert.equal(done.username, 'popupcity');
   assert.equal(done.expiresAt, undefined);
-  assert.equal(done.handleWritten, true);
-  assert.equal(loadChannels(dir)['pop-instagram']?.handle, 'popupcity');
+  assert.equal(done.usernameWritten, true);
+  assert.equal(loadChannels(dir)['pop-instagram']?.username, 'popupcity');
   const token = (await readTokens(join(dir, 'tokens.json')))['pop-instagram'];
   assert.equal(token?.accessToken, 'sys');
   assert.equal(token?.accountId, '178');
   assert.equal(token?.expiresAt, undefined);
 });
 
-test('finishInstagram picks the account of the handle, and refuses missing scopes, no accounts and a wrong handle', async () => {
+test('finishInstagram picks the account of the username, and refuses missing scopes, no accounts and a wrong username', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'social-ig-'));
   mkdirSync(join(dir, 'channels'), { recursive: true });
-  writeFileSync(join(dir, 'channels', 'channels.yml'), 'pop-instagram:\n  platform: instagram\n  handle: popupcity\n');
+  writeFileSync(join(dir, 'channels', 'channels.yml'), 'pop-instagram:\n  platform: instagram\n  username: popupcity\n');
   const channel = loadChannels(dir)['pop-instagram']!;
   const base = { root: dir, name: 'pop-instagram', channel, clientId: 'a', clientSecret: 's', code: 'c', redirectUri: 'r', tokens: join(dir, 'tokens.json'), now };
   const both = [{ id: '1', username: 'other' }, { id: '178', username: 'popupcity' }];

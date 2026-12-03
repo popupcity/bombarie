@@ -10,7 +10,7 @@ import type { Channel, Post, SendContext } from './types.ts';
 import { secretOf } from './secrets.ts';
 import { seal } from './vault.ts';
 
-const channel: Channel = { platform: 'threads', handle: 'pop' };
+const channel: Channel = { platform: 'threads', username: 'pop' };
 const post = (extra: Partial<Post> = {}): Post => ({ id: 'a/b.md', channel: 'pop', type: null, status: 'planned', manual: false, date: new Date(), images: [], mentions: {}, text: 'Hello', ...extra });
 const credentials = { accessToken: 'tok', accountId: '178' };
 
@@ -103,8 +103,8 @@ test('connecting exchanges the code twice, saves the long-lived token and the us
   assert.equal(saved?.accessToken, 'long');
   assert.equal(saved?.accountId, '17841');
   assert.equal(saved?.expiresAt?.toISOString().slice(0, 10), '2027-01-22');
-  assert.match(readFileSync(join(root, 'channels', 'channels.yml'), 'utf8'), /handle: pop/);
-  await assert.rejects(finishThreads({ ...args, channel: { platform: 'threads', handle: 'someone' } }), /not @someone|@pop, not @someone/);
+  assert.match(readFileSync(join(root, 'channels', 'channels.yml'), 'utf8'), /username: pop/);
+  await assert.rejects(finishThreads({ ...args, channel: { platform: 'threads', username: 'someone' } }), /not @someone|@pop, not @someone/);
 });
 
 test('the user id comes from the profile as text, because the token response carries it as a number too big for JavaScript', async () => {

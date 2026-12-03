@@ -44,7 +44,7 @@ test('variants come back sorted, with the file, the preview and the problems per
   const [insta, linkedin, nourn] = campaign!.variants;
   assert.deepEqual(
     insta!.preview.segments.map((s) => s.kind),
-    ['text', 'handle', 'text']
+    ['text', 'username', 'text']
   );
   assert.equal(
     linkedin!.preview.segments.some((s) => s.kind === 'mention'),

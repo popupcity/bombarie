@@ -34,7 +34,7 @@ export const PLATFORM_LABEL: Record<Platform, string> = { linkedin: 'LinkedIn', 
 
 export interface Channel {
   platform: Platform;
-  handle?: string;
+  username?: string;
   page?: string;
   kind?: 'person' | 'organization';
   urn?: string;
@@ -50,7 +50,7 @@ export interface ChannelInfo {
   platform: Platform;
   label: string;
   avatar?: string;
-  handle?: string;
+  username?: string;
 }
 
 export type PostStatus = 'draft' | 'planned';

@@ -8,7 +8,7 @@ import type { Entities, Entity } from './mentions.ts';
 
 const KEYS = new Set(['name', 'linkedin', 'instagram', 'threads', 'bluesky']);
 const URN = /^urn:li:(person|organization):\S+$/;
-const HANDLE = /^[A-Za-z0-9._]+$/;
+const USERNAME = /^[A-Za-z0-9._]+$/;
 const BLUESKY = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?$/;
 
 function parseEntity(slug: string, text: string): Entity {
@@ -28,20 +28,20 @@ function parseEntity(slug: string, text: string): Entity {
     entity.linkedin = data.linkedin;
   }
   if (data.instagram !== undefined) {
-    if (typeof data.instagram !== 'string' || !HANDLE.test(data.instagram)) {
-      throw new Error('instagram must be a handle without @');
+    if (typeof data.instagram !== 'string' || !USERNAME.test(data.instagram)) {
+      throw new Error('instagram must be a username without @');
     }
     entity.instagram = data.instagram;
   }
   if (data.threads !== undefined) {
-    if (typeof data.threads !== 'string' || !HANDLE.test(data.threads)) {
-      throw new Error('threads must be a handle without @');
+    if (typeof data.threads !== 'string' || !USERNAME.test(data.threads)) {
+      throw new Error('threads must be a username without @');
     }
     entity.threads = data.threads;
   }
   if (data.bluesky !== undefined) {
     if (typeof data.bluesky !== 'string' || !BLUESKY.test(data.bluesky)) {
-      throw new Error('bluesky must be a handle such as name.bsky.social, without @');
+      throw new Error('bluesky must be a username such as name.bsky.social, without @');
     }
     entity.bluesky = data.bluesky;
   }
@@ -86,9 +86,9 @@ function clean(input: EntityInput): Required<EntityInput> {
   if (!/[A-Za-z0-9À-ÿ]/.test(name)) throw new Error('give it a name with letters or numbers in it');
   if (/[[\]|#/\\]/.test(name) || name.startsWith('.')) throw new Error('the name cannot contain [ ] | # / or \\');
   if (linkedin !== '' && !URN.test(linkedin)) throw new Error('linkedin must be a urn:li:person: or urn:li:organization: urn');
-  if (instagram !== '' && !HANDLE.test(instagram)) throw new Error('instagram must be a handle without @');
-  if (threads !== '' && !HANDLE.test(threads)) throw new Error('threads must be a handle without @');
-  if (bluesky !== '' && !BLUESKY.test(bluesky)) throw new Error('bluesky must be a handle such as name.bsky.social, without @');
+  if (instagram !== '' && !USERNAME.test(instagram)) throw new Error('instagram must be a username without @');
+  if (threads !== '' && !USERNAME.test(threads)) throw new Error('threads must be a username without @');
+  if (bluesky !== '' && !BLUESKY.test(bluesky)) throw new Error('bluesky must be a username such as name.bsky.social, without @');
   return { name, linkedin, instagram, threads, bluesky };
 }
 

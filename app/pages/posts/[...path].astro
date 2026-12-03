@@ -460,7 +460,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
             </ActionPanel>
         <Section id="preview" title="Preview" hidden={variant.preview.length === 0 && images.length === 0}>
           <div class="flex flex-col gap-4 rounded-xl bg-track p-4">
-            <PlatformPreview platform={variant.platform} type={variant.type} channel={variant.channel} label={variant.label} avatar={variant.avatar} when={fields.ok && fields.date ? whenLabel(fields.date) : 'No date yet'} folder={campaign.folder} images={images} link={variant.post?.link} handle={loadChannels(root)[variant.channel]?.handle} segments={variant.preview.segments} />
+            <PlatformPreview platform={variant.platform} type={variant.type} channel={variant.channel} label={variant.label} avatar={variant.avatar} when={fields.ok && fields.date ? whenLabel(fields.date) : 'No date yet'} folder={campaign.folder} images={images} link={variant.post?.link} username={loadChannels(root)[variant.channel]?.username} segments={variant.preview.segments} />
             <Text variant="fine" class="px-2 text-ink-soft tabular-nums" id="preview-count" hidden={variant.type === 'story'}>{variant.preview.length}{variant.preview.limit ? `/${variant.preview.limit}` : ''} characters</Text>
             {variant.type === 'story' && <Text variant="fine" class="flex items-center gap-1 px-2 text-ink-soft">Story format <Hint text="9:16, 1080×1920 px. Keep important things out of the top 14% and the bottom 18%, Instagram puts its own buttons there. A story is posted as the image alone: no text and no link." /></Text>}
           </div>

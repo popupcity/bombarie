@@ -3,7 +3,7 @@ import Text from '@popupcity/ui/src/components/Text.astro';
 import Alert from '@popupcity/ui/src/components/Alert.astro';
 import Button from '@popupcity/ui/src/components/Button.astro';
 import { connectBluesky } from '../../../../src/bluesky.ts';
-import { addChannel, PLATFORMS, removeChannel, setFeed, setHandle } from '../../../../src/channels.ts';
+import { addChannel, PLATFORMS, removeChannel, setFeed, setUsername } from '../../../../src/channels.ts';
 import { feedUrlProblem } from '../../../../src/feed.ts';
 import { listSites, saveUmami } from '../../../../src/umami.ts';
 import { tokensPath } from '../../../../src/secrets.ts';
@@ -33,11 +33,11 @@ const website = platform === 'website';
 const savedApp = connectable ? await appSaved(platform).catch(() => null) : null;
 
 let error = '';
-let values = { name: '', handle: '', feed: '', umami: '', umamiKey: '', clientId: '', clientSecret: '', configId: '', blueskyPassword: '' };
+let values = { name: '', username: '', feed: '', umami: '', umamiKey: '', clientId: '', clientSecret: '', configId: '', blueskyPassword: '' };
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   const text = (key: string): string => String(form.get(key) ?? '').trim();
-  values = { name: text('name'), handle: text('handle'), feed: text('feed'), umami: text('umami'), umamiKey: text('umamiKey'), clientId: text('clientId'), clientSecret: text('clientSecret'), configId: text('configId'), blueskyPassword: text('blueskyPassword') };
+  values = { name: text('name'), username: text('username'), feed: text('feed'), umami: text('umami'), umamiKey: text('umamiKey'), clientId: text('clientId'), clientSecret: text('clientSecret'), configId: text('configId'), blueskyPassword: text('blueskyPassword') };
   const connect = form.get('intent') === 'connect';
   try {
     const feedProblem = hasFeed && values.feed !== '' ? feedUrlProblem(values.feed) : null;
@@ -51,10 +51,10 @@ if (Astro.request.method === 'POST') {
     const appGiven = connectable && !savedApp && [values.clientId, values.clientSecret, values.configId].some((field) => field !== '');
     if (appGiven) await saveApp(platform, values, Astro.url.origin);
     const key = await addChannel(root, { platform, name: values.name });
-    if (instagram) await setHandle(root, key, values.handle);
+    if (instagram) await setUsername(root, key, values.username);
     if (bluesky) {
       try {
-        await connectBluesky({ root, name: key, handle: values.handle, password: values.blueskyPassword, tokens: tokensPath(), fetchImpl: fetch });
+        await connectBluesky({ root, name: key, username: values.username, password: values.blueskyPassword, tokens: tokensPath(), fetchImpl: fetch });
       } catch (err) {
         await removeChannel(root, key);
         throw err;
@@ -81,7 +81,7 @@ const redirectUri = callbackUrl(Astro.url.origin);
         <TitleField form="add-form" name="name" value={values.name} placeholder="Name" aria-label="Name" required pattern=".*[A-Za-z0-9À-ÿ].*" title="Use at least one letter or number." autofocus {...quiet} />
       </div>
     </header>
-    <ChannelForm formId="add-form" platform={platform} handle={values.handle} feed={values.feed} umami={website ? { address: values.umami, keySaved: false, sites: [] } : undefined} setup={connectable && !savedApp ? { clientId: values.clientId, secretSaved: false, configId: values.configId, redirectUri } : undefined}>
+    <ChannelForm formId="add-form" platform={platform} username={values.username} feed={values.feed} umami={website ? { address: values.umami, keySaved: false, sites: [] } : undefined} setup={connectable && !savedApp ? { clientId: values.clientId, secretSaved: false, configId: values.configId, redirectUri } : undefined}>
       {error && <Alert slot="top">{error}</Alert>}
       <div slot="identity" class={`${STATIC_CHIP} pl-2`}>
         <PlatformMark platform={platform} class="size-6" />

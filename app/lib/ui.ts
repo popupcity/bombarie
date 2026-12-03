@@ -51,12 +51,12 @@ export const segmentLook = (platform: string, kind: string): { class: string | u
 const SEGMENT_CLASS: Record<string, string> = {
   text: '',
   mention: 'text-(--tone-text)',
-  handle: 'text-(--tone-text)',
+  username: 'text-(--tone-text)',
   plain: 'underline decoration-dotted underline-offset-4',
   unknown: 'text-(--tone-text) ring-1 ring-(--tone-text) ring-inset rounded-sm px-1'
 };
 
-const SEGMENT_TONE: Record<string, string> = { mention: 'info', handle: 'info', unknown: 'bad' };
+const SEGMENT_TONE: Record<string, string> = { mention: 'info', username: 'info', unknown: 'bad' };
 
 export function cardActions(card: { status: Status; url?: string }) {
   if (card.url !== undefined) return { toggles: null, movable: false, removable: false, any: false };
