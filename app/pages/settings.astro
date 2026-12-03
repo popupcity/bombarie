@@ -81,14 +81,6 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
       <Section title="Users">
         <div class="grid gap-4 md:gap-8 lg:grid-cols-3">
           <div class="flex flex-col gap-4 lg:col-span-2">
-          {
-            inviteLink && (
-              <Card class="flex flex-col gap-2">
-                <Text variant="small" class="text-ink-soft">Link for {inviteFor}. One hour, one use.</Text>
-                <Input id="invite-link" label="Invite link" value={inviteLink} readonly onfocus="this.select()" />
-              </Card>
-            )
-          }
           <ul class="flex flex-col gap-4">
             {
               list.map(([name, role]) => (
@@ -115,6 +107,20 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
           </div>
         </div>
       </Section>
+      {
+        inviteLink && (
+          <DialogShell id="invite">
+            <div class="flex flex-col gap-4" data-invite-open>
+              <Heading variant="card" as="h2" id="invite-title">Link for {inviteFor}</Heading>
+              <Input id="invite-link" label="Invite link" value={inviteLink} readonly onfocus="this.select()" />
+              <Text variant="small" class="text-ink-soft">One hour, one use.</Text>
+              <div class="flex justify-end">
+                <form method="dialog"><Button type="submit" autofocus>Done</Button></form>
+              </div>
+            </div>
+          </DialogShell>
+        )
+      }
       <Section title="Time zone">
         <div class="grid gap-4 md:gap-8 lg:grid-cols-3">
           <div class="lg:col-span-2">
@@ -156,6 +162,14 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
   </div>
   <Fragment slot="after">
     <script>
+      import { SWAPPED } from '../lib/ui.ts';
+
+      const showInvite = () => {
+        const invite = document.getElementById('invite') as HTMLDialogElement | null;
+        if (invite && !invite.open && invite.querySelector('[data-invite-open]')) invite.showModal();
+      };
+      showInvite();
+      document.addEventListener(SWAPPED, showInvite);
       const zone = document.getElementById('timezone') as HTMLSelectElement | null;
       const save = document.getElementById('zone-save') as HTMLButtonElement | null;
       const kept = zone?.value;
