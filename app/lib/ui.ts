@@ -121,7 +121,7 @@ export const VISIBLE_CHIPS = 3;
 export const SWAPPED = 'bombarie:swapped';
 
 export const INITIAL = 'grid shrink-0 place-items-center rounded-lg bg-track text-sm text-ink-soft';
-export const initialOf = (name: string): string => name.charAt(0).toUpperCase();
+export const initialOf = (name: string): string => name.slice(0, 2).toUpperCase();
 
 export const STATIC_CHIP = 'inline-flex h-(--control-md) items-center gap-3 rounded-lg bg-surface pr-4 text-sm ring-1 ring-line ring-inset';
 

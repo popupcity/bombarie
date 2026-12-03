@@ -29,10 +29,10 @@ const { id, label, tone, options, submit = false, triggerId, labelId, said, disa
 
 {
   !bare && (
-    <Button id={triggerId} type="button" variant="soft" tone={tone} popovertarget={id} class="pr-3 pl-4 has-[img]:pl-1">
+    <Button id={triggerId} type="button" variant="soft" tone={tone} popovertarget={id} class="pr-3 pl-4 has-[[data-by-photo]]:pl-1">
       {by && <ByPhoto by={by} />}
       {said && <span class="sr-only">{said}</span>}
-      <span id={labelId} class="[img+&]:pl-1">{label}</span>
+      <span id={labelId} class="[[data-by-photo]+&]:pl-1">{label}</span>
       <Icon name="caret-down" class={CARET} />
     </Button>
   )

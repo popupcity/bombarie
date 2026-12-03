@@ -55,7 +55,7 @@ const row = 'flex cursor-pointer items-start gap-3 rounded-lg p-3 ring-1 ring-li
       }
     </div>
     <div class="flex items-center justify-end gap-3">
-      {url && <Button href={url} target="_blank" rel="noopener" variant="outline" class="mr-auto gap-2" aria-label={`Open on ${platform}`} title={`Open on ${platform}`}><PlatformMark platform={mark} class="size-5" />Open<Icon name="arrow-square-out" /></Button>}
+      {url && <Button href={url} target="_blank" rel="noopener" variant="outline" class="mr-auto gap-2 has-[[role=img]]:pl-3" aria-label={`Open on ${platform}`} title={`Open on ${platform}`}><PlatformMark platform={mark} class="size-5" />Open<Icon name="arrow-square-out" /></Button>}
       <Button type="submit" variant="outline" formmethod="dialog" autofocus>Cancel</Button>
       <Button type="submit" tone="bad">Delete</Button>
     </div>
