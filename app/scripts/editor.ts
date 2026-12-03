@@ -420,6 +420,7 @@ function init(root: HTMLElement) {
       setReplyImages(wrapper, next);
     };
     wrapper.querySelector('[data-list]')?.replaceChildren(...names.map((name, index) => tileOf(name, index, names.length, reordered, (at) => setReplyImages(wrapper, names.filter((_, position) => position !== at)))));
+    lockTiles(wrapper);
   }
 
   function renderImages(fields: Fields) {
@@ -798,45 +799,79 @@ function init(root: HTMLElement) {
   const replyDialog = document.getElementById('reply-delete') as HTMLDialogElement | null;
   let replyIndex = -1;
   const repliesButton = document.getElementById('post-replies') as HTMLButtonElement | null;
+  function paintLock(button: Element | null, on: boolean) {
+    if (!button) return;
+    button.querySelector<HTMLElement>('[data-lock-on]')!.hidden = !on;
+    button.querySelector<HTMLElement>('[data-lock-off]')!.hidden = on;
+    const said = on ? 'Locked. Click to edit' : 'Unlocked. Click to lock';
+    button.setAttribute('aria-label', said);
+    button.setAttribute('title', said);
+  }
   function seal(on: boolean) {
     sealed = on;
     for (const field of [body, source, title, link]) if (field) field.readOnly = on;
     $('date-open').toggleAttribute('disabled', on);
-    $('lock').hidden = !on;
-    lockSentReplies();
+    paintLock(document.getElementById('lock'), on);
     lockLink();
     lockMedia();
     if (!on) renderImages(readFields(raw));
   }
   function lockMedia() {
     for (const control of document.querySelectorAll<HTMLElement>('#images [data-unused-trigger], #images [data-tile] button:not([title="Rename"])')) if (sealed) control.hidden = true;
-    for (const name of document.querySelectorAll<HTMLButtonElement>('[data-tile] button[title="Rename"]')) name.disabled = sealed;
+    for (const name of document.querySelectorAll<HTMLButtonElement>('#images [data-tile] button[title="Rename"]')) name.disabled = sealed;
     for (const handle of document.querySelectorAll<HTMLElement>('#images [data-full]')) handle.draggable = !sealed;
     for (const trigger of document.querySelectorAll<HTMLElement>('#images [data-unused-trigger]')) if (!sealed) trigger.hidden = false;
   }
+  function lockTiles(wrapper: Element) {
+    const on = (wrapper as HTMLElement).dataset.sealed !== undefined;
+    for (const button of wrapper.querySelectorAll<HTMLButtonElement>('[data-tile] button')) {
+      if (button.title === 'Rename') button.disabled = on;
+      else if (on) button.hidden = true;
+    }
+  }
+  function sealReply(wrapper: HTMLElement, on: boolean) {
+    if (on) wrapper.dataset.sealed = '';
+    else delete wrapper.dataset.sealed;
+    const area = wrapper.querySelector('textarea');
+    if (area) area.readOnly = on;
+    const input = wrapper.querySelector<HTMLInputElement>('[data-reply-link]');
+    if (input) {
+      input.readOnly = on;
+      wrapper.querySelector<HTMLElement>('[data-reply-link-band]')!.hidden = on && input.value === '';
+      wrapper.querySelector<HTMLElement>('[data-link-field]')!.hidden = on;
+    }
+    const media = wrapper.querySelector<HTMLElement>('[data-box-media]');
+    const add = media?.querySelector<HTMLElement>(':scope > label');
+    if (add) add.hidden = on;
+    if (media) media.hidden = on && !media.querySelector('li');
+    if (!on) paintReplyMedia(wrapper);
+    lockTiles(wrapper);
+    paintLock(wrapper.querySelector('[data-lock]'), on);
+  }
   const unlockDialog = document.getElementById('unlock') as HTMLDialogElement | null;
-  $('lock').addEventListener('click', () => unlockDialog?.showModal());
+  let unlocking: HTMLElement | null = null;
+  root.addEventListener('click', (event) => {
+    const button = (event.target as Element).closest('[data-lock]');
+    if (!button) return;
+    const wrapper = button.closest<HTMLElement>('[data-reply]');
+    if (!(wrapper ? wrapper.dataset.sealed !== undefined : sealed)) return wrapper ? sealReply(wrapper, true) : seal(true);
+    unlocking = wrapper;
+    unlockDialog?.showModal();
+  });
   document.getElementById('unlock-confirm')?.addEventListener('click', () => {
     unlockDialog?.close();
-    seal(false);
+    if (unlocking) sealReply(unlocking, false);
+    else seal(false);
   });
   function lockSentReplies() {
+    const lock = (document.getElementById('reply-lock') as HTMLTemplateElement | null)?.content.firstElementChild;
     for (const [index, wrapper] of [...(replyBox?.children ?? [])].entries()) {
       if (index >= repliesSent) continue;
-      const area = wrapper.querySelector('textarea');
-      if (area) area.readOnly = sealed;
       wrapper.querySelector<HTMLButtonElement>('[popovertarget]')?.setAttribute('disabled', '');
       wrapper.querySelector('[data-reply-delay]')?.setAttribute('disabled', '');
-      wrapper.querySelector('[data-box-media] label')?.remove();
-      const media = wrapper.querySelector<HTMLElement>('[data-box-media]');
-      if (media && !media.querySelector('li')) media.remove();
-      const link = wrapper.querySelector<HTMLInputElement>('[data-reply-link]');
-      if (link) {
-        link.readOnly = sealed;
-        wrapper.querySelector<HTMLElement>('[data-reply-link-band]')!.hidden = sealed && link.value === '';
-        wrapper.querySelector<HTMLElement>('[data-link-field]')!.hidden = sealed;
-      }
-      for (const button of wrapper.querySelectorAll<HTMLElement>('[data-tile] button:not([title="Rename"])')) button.hidden = true;
+      wrapper.querySelector('textarea')?.classList.replace('pr-22', 'pr-32');
+      if (lock && !wrapper.querySelector('[data-lock]')) wrapper.querySelector('[data-box]')?.append(lock.cloneNode(true));
+      sealReply(wrapper as HTMLElement, true);
     }
   }
   function refreshRepliesButton() {
@@ -1061,7 +1096,7 @@ function init(root: HTMLElement) {
   });
   link?.addEventListener('change', () => void showCard());
   void showCard();
-  seal(sealed);
+  if (sealed) seal(true);
   manual.addEventListener('input', () => edit(withManual(raw, manual.checked)));
   for (const option of document.querySelectorAll<HTMLElement>('[data-mode]')) {
     option.addEventListener('click', () => {

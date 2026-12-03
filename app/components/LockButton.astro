@@ -1,0 +1,15 @@
+---
+import Button from '@popupcity/ui/src/components/Button.astro';
+import Icon from '@popupcity/ui/src/components/Icon.astro';
+
+interface Props {
+  id?: string;
+  class?: string;
+}
+const { id, class: className } = Astro.props;
+---
+
+<Button id={id} data-lock type="button" variant="quiet" size="sm" icon aria-label="Edit" class={className}>
+  <span data-lock-on><Icon name="lock" /></span>
+  <span data-lock-off hidden><Icon name="lock-open" /></span>
+</Button>

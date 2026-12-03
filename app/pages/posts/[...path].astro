@@ -18,6 +18,7 @@ import TitleField from '../../components/TitleField.astro';
 import Shell from '../../layouts/Shell.astro';
 import Button from '@popupcity/ui/src/components/Button.astro';
 import LinkBand from '../../components/LinkBand.astro';
+import LockButton from '../../components/LockButton.astro';
 import Icon from '@popupcity/ui/src/components/Icon.astro';
 import ManualDialog from '../../components/ManualDialog.astro';
 import DeleteDialog from '../../components/DeleteDialog.astro';
@@ -126,7 +127,7 @@ const settledToast = settled && Date.now() - new Date(settled.at).getTime() < 12
 if (settled) forgetOutcome(`${campaign.folder}/${variant.base}.md`);
 const stays = recorded?.status === 'posted' ? ` It stays on ${PLATFORM_LABEL[variant.platform]} until you delete it there.` : '';
 const markedByHand = recorded?.status === 'posted' && recorded.remoteId === MANUAL_ID;
-const sealed = recorded?.status === 'posted' && !markedByHand;
+const sealed = recorded?.status === 'posted';
 const repliable = recorded?.status === 'posted' && !markedByHand && canReply(providers, variant.platform);
 const unpostable = recorded?.status === 'posted' && !markedByHand && canUnpost(providers, variant.platform);
 const connections = await loadConnections();
@@ -282,7 +283,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                   <Dropzone inputId="image-input" accept={accept} title={pdfOk || videoOk ? 'Add media' : 'Add images'} class="size-32 sm:size-40" />
                 </div>
                 </div>
-                <Button id="lock" type="button" variant="quiet" size="sm" icon aria-label="Edit text" title="Locked: it is already posted" hidden={!sealed} class="absolute top-3 right-3"><Icon name="lock" /></Button>
+                {sealed && <LockButton id="lock" class="absolute top-3 right-3" />}
                 <Button id="copy-text" type="button" variant="quiet" size="sm" icon aria-label="Copy text" title="Copy text" hidden={!copyText} class="absolute top-3 right-3"><Icon name="copy" /></Button>
               </div>
               </div>
@@ -292,6 +293,11 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                   <div class="flex flex-col gap-4">
                     <div id="replies" class="peer flex flex-col gap-8 empty:hidden"></div>
                     <ReplyTemplate />
+                    {sealed && (
+                      <template id="reply-lock">
+                        <LockButton class="absolute top-3 right-23" />
+                      </template>
+                    )}
                     <template id="reply-delay">
                       <Button type="button" variant="outline" size="sm" icon popovertarget="delay-menu" aria-label="Post later" title="Post later" data-reply-delay class="absolute top-3 right-13"><Icon name="clock" /></Button>
                     </template>
@@ -476,11 +482,11 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
         <ManualDialog variant={variant.base} platform={PLATFORM_LABEL[variant.platform]} story={variant.type === 'story'} images={images.length > 0} />
         <DialogShell id="unlock">
           <div class="flex flex-col gap-4">
-            <Heading variant="card" as="h2">Edit a posted {variant.label} post?</Heading>
-            <Text variant="small" class="text-ink-soft">Changing it here only changes the text in Bombarie, not the post on {PLATFORM_LABEL[variant.platform]}.</Text>
+            <Heading variant="card" as="h2">Edit anyway?</Heading>
+            <Text variant="small" class="text-ink-soft">{PLATFORM_LABEL[variant.platform]} keeps the old text.</Text>
             <div class="flex flex-wrap items-center justify-end gap-3">
               <form method="dialog"><Button type="submit" variant="outline" autofocus>Cancel</Button></form>
-              <Button id="unlock-confirm" type="button">Edit anyway</Button>
+              <Button id="unlock-confirm" type="button">Edit</Button>
             </div>
           </div>
         </DialogShell>
