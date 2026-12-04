@@ -197,7 +197,7 @@ function init(root: HTMLElement) {
 
   const FIT = 'block h-32 w-auto min-w-24 sm:h-40 max-w-72 object-cover';
   const pdfPage = (name: string, extra = '', zoom = false, fit = false) => {
-    const fallback = () => h('div', { class: `grid ${fit ? 'size-32 sm:size-40' : zoom ? 'aspect-square w-full' : 'aspect-[4/5] w-full'} place-items-center bg-track p-2 text-center text-xs break-all text-ink-soft ${extra}` }, name);
+    const fallback = () => h('div', { class: `grid ${fit ? 'size-32 sm:size-40' : zoom ? 'aspect-square w-full' : 'aspect-[3/4] w-full'} place-items-center bg-track p-2 text-center text-xs break-all text-ink-soft ${extra}` }, name);
     const cover = h('img', { src: `/img/${encodeURIComponent(folder)}/${encodeURIComponent(`${name}.cover.jpg`)}?w=640`, alt: '', class: `${fit ? FIT : `block w-full ${zoom ? 'aspect-square object-cover' : 'h-auto object-contain'}`} ${extra}` });
     cover.addEventListener('error', () => cover.replaceWith(fallback()), { once: true });
     const url = `/img/${encodeURIComponent(folder)}/${encodeURIComponent(name)}`;
@@ -456,7 +456,7 @@ function init(root: HTMLElement) {
           ? h('li', {}, pdfPage(name))
           : type === 'story'
           ? h('li', { class: 'relative' }, h('img', { src: picture(name), alt: '', 'aria-hidden': 'true', class: 'absolute inset-0 size-full scale-125 object-cover blur-2xl brightness-75' }), h('img', { 'data-photo': true, src: picture(name), alt: '', class: 'transition-opacity relative block size-full object-contain' }))
-          : h('li', {}, h('img', { 'data-photo': true, src: picture(name), alt: '', class: platform === 'instagram' ? 'block h-auto max-h-[125cqw] min-h-[52cqw] w-full object-cover' : 'block h-auto w-full object-cover' }))
+          : h('li', {}, h('img', { 'data-photo': true, src: picture(name), alt: '', class: platform === 'instagram' ? 'block h-auto max-h-[133.34cqw] min-h-[52cqw] w-full object-cover' : 'block h-auto w-full object-cover' }))
       )
     );
     $('preview-images').hidden = names.length === 0;
