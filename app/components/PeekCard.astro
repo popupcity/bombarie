@@ -42,7 +42,7 @@ const when = `${card.day}T${card.time}`;
     <div class:list={['grid gap-3', image && 'grid-cols-[minmax(0,1fr)_auto]']}>
       <a href={card.url ?? postHref(card.id)} target={card.url ? '_blank' : undefined} rel={card.url ? 'noopener' : undefined} class="transition -m-2 flex min-w-0 flex-col gap-2 rounded-lg p-2 hover:bg-(--tone-hover) focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink">
         <Heading variant="card" as="p" class="break-words">{card.campaign}</Heading>
-        <Text variant="small" class="line-clamp-3 break-words whitespace-pre-wrap text-ink-soft">{card.text || 'No text.'}</Text>
+        <Text variant="small" class="line-clamp-4 break-words whitespace-pre-line text-ink-soft">{card.text || 'No text.'}</Text>
       </a>
       {image && (
         <div class="relative h-28 w-21">
