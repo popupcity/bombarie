@@ -14,6 +14,7 @@ if (form) {
   let timer: number | undefined;
   let sending = false;
   let again = false;
+  let renaming = false;
 
   const send = async () => {
     if (sending) {
@@ -21,13 +22,19 @@ if (form) {
       return;
     }
     sending = true;
+    const rename = renaming;
+    renaming = false;
     const body = new FormData(form);
     let ok = false;
     body.set('intent', 'save');
-    body.set('quiet', '1');
+    if (!rename) body.set('quiet', '1');
     try {
-      const response = await fetch(location.pathname, { method: 'POST', body, redirect: 'manual' });
-      ok = response.status === 204;
+      const response = await fetch(location.pathname, { method: 'POST', body, redirect: rename ? 'follow' : 'manual' });
+      ok = rename ? response.ok : response.status === 204;
+      if (ok && rename && new URL(response.url).pathname !== location.pathname) {
+        location.replace(response.url);
+        return;
+      }
       if (!ok) toast(response.status === 422 ? `Not saved: ${await response.text()}` : 'Not saved. Reload the page and try again.', 'bad');
     } catch {
       toast('Not saved: no connection to the server.', 'bad');
@@ -50,7 +57,14 @@ if (form) {
       void send();
     }, 1000);
   });
-    form.addEventListener('submit', () => {
+  document.addEventListener('change', (event) => {
+    if (!(event.target instanceof HTMLInputElement) || event.target.name !== 'title' || event.target.form !== form) return;
+    clearTimeout(timer);
+    timer = undefined;
+    renaming = true;
+    void send();
+  });
+  form.addEventListener('submit', () => {
     clearTimeout(timer);
     timer = undefined;
   });

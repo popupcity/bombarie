@@ -268,6 +268,7 @@ One component, `ActionPanel` (`app/components/ActionPanel.astro`), is the right-
 - **A channel that cannot post (2026-11-26):** when a channel has no working connection (or can never have one yet, such as a LinkedIn company page), a draft counts as a reminder everywhere: Posting shows Manual and planning writes `manual: true` (in the editor and in `saveVariant`). It stays manual after connecting, so nothing planned as a reminder ever goes out by itself. A post that was already planned as automatic keeps the Posting menu and the connection warning.
 
 - **Folder name of a draft (2026-11-26):** autosave never renames a folder. Leaving the title field of a draft saves with a rename (`submit(..., rename)` in `editor.ts`) and moves to the new address, because autosave leaves no Save button to do it with. Planned posts are renamed by Save.
+- **Folder name of an idea (2026-12-04):** same rule as a draft: autosave while typing never renames; leaving the title field sends one normal save (`app/scripts/idea-autosave.ts`), the server renames the folder to the title (`syncIdeaFolder` in `src/ideas.ts`, date prefix kept) and the page moves to the new address. Not shared with posts on purpose: a post's rename depends on status, plan date and conflicts, an idea has none of that, and the common parts (`slugify`, `fitsSlug`, `freeFolder`, `renameFolder`) already are shared.
 
 - **`media:` in the frontmatter (2026-11-26):** the list of a post's and an idea's files is `media:`, because it holds videos and PDFs too. The code still calls the list `images`.
 
