@@ -53,12 +53,14 @@ function render(): void {
         ? film(url)
         : h('img', { 'data-photo': true, src: url, alt: '', class: 'size-full object-contain transition-opacity' })
   );
-  previous.hidden = next.hidden = items.length < 2;
+  previous.hidden = index === 0;
+  next.hidden = index >= items.length - 1;
 }
 
 function go(step: number): void {
-  if (items.length < 2) return;
-  index = (index + step + items.length) % items.length;
+  const target = index + step;
+  if (target < 0 || target >= items.length) return;
+  index = target;
   render();
 }
 
