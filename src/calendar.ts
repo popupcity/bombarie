@@ -311,8 +311,8 @@ export function nextPostDay(cards: CardModel[], day: string): string | undefined
     .find((candidate) => candidate >= day);
 }
 
-export function thumbUrl(card: CardModel, size = 112): string | null {
+export function thumbUrl(card: CardModel, width = 384): string | null {
   const image = card.images[0];
   const folder = card.id.split('/')[0];
-  return image && folder ? `/img/${encodeURIComponent(folder)}/${encodeURIComponent(image)}?size=${size}` : null;
+  return image && folder ? `/img/${encodeURIComponent(folder)}/${encodeURIComponent(image)}?w=${width}` : null;
 }

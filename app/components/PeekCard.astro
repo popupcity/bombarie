@@ -21,7 +21,10 @@ interface Props {
   siblings?: number;
 }
 const { id, card, siblings = 1 } = Astro.props;
-const image = thumbUrl(card, 320);
+const image = thumbUrl(card);
+const folder = card.id.split('/')[0] ?? '';
+const [first = '', ...others] = card.images;
+const source = (name: string): string => `/img/${encodeURIComponent(folder)}/${encodeURIComponent(name.replace(/\.cover\.jpg$/i, ''))}`;
 const { toggles, movable, removable } = cardActions(card);
 const when = `${card.day}T${card.time}`;
 ---
@@ -36,15 +39,17 @@ const when = `${card.day}T${card.time}`;
       </Text>
       <span class="flex shrink-0 items-center gap-2"><StatusBadge status={card.status} manual={card.manual} feed={card.feed} /></span>
     </div>
-    <div class:list={['grid gap-3', image && 'grid-cols-[minmax(0,1fr)_80px]']}>
+    <div class:list={['grid gap-3', image && 'grid-cols-[minmax(0,1fr)_auto]']}>
       <a href={card.url ?? postHref(card.id)} target={card.url ? '_blank' : undefined} rel={card.url ? 'noopener' : undefined} class="transition -m-2 flex min-w-0 flex-col gap-2 rounded-lg p-2 hover:bg-(--tone-hover) focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ink">
         <Heading variant="card" as="p" class="break-words">{card.campaign}</Heading>
         <Text variant="small" class="line-clamp-3 break-words whitespace-pre-wrap text-ink-soft">{card.text || 'No text.'}</Text>
       </a>
       {image && (
-        <div class="relative size-20">
-          <img data-photo src={image} alt="" width="80" height="80" loading="lazy" data-full={`/img/${encodeURIComponent(card.id.split('/')[0] ?? '')}/${encodeURIComponent((card.images[0] ?? '').replace(/\.cover\.jpg$/i, ''))}`} data-full-kind={mediaKind(card.images[0] ?? '')} data-full-set={`peek-${card.id}`} class="transition-opacity size-20 cursor-zoom-in rounded-lg object-cover" />
-          {isCover(card.images[0] ?? '') && <span class="absolute bottom-1 left-1 rounded-sm bg-veil px-1 text-xs text-white">{coverLabel(card.images[0] ?? '')}</span>}
+        <div class="relative h-28 w-21">
+          <img data-photo src={image} alt="" width="84" height="112" loading="lazy" data-full={source(first)} data-full-kind={mediaKind(first)} data-full-set={`peek-${card.id}`} class="transition-opacity size-full cursor-zoom-in rounded-lg object-cover" />
+          {isCover(first) && <span class="absolute bottom-1 left-1 rounded-sm bg-veil px-1 text-xs text-white">{coverLabel(first)}</span>}
+          {others.length > 0 && <span class="absolute right-1 bottom-1 rounded-sm bg-veil px-1 text-xs text-white tabular-nums">+{others.length}</span>}
+          {others.map((name) => <span hidden data-full={source(name)} data-full-kind={mediaKind(name)} data-full-set={`peek-${card.id}`} />)}
         </div>
       )}
     </div>
