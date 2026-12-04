@@ -41,8 +41,8 @@ if (form) {
     }
   };
 
-  form.addEventListener('input', (event) => {
-    if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) || event.target.type === 'file') return;
+  document.addEventListener('input', (event) => {
+    if (!(event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) || event.target.type === 'file' || event.target.form !== form) return;
     clearTimeout(timer);
     show(false);
     timer = window.setTimeout(() => {
