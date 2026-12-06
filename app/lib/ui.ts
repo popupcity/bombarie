@@ -143,6 +143,7 @@ export const OUTLINE_FIT = `transition h-10 cursor-pointer rounded-lg ${looks.ou
 export const OUTLINE = `${OUTLINE_FIT} px-6`;
 export const FILLED = `transition h-10 cursor-pointer rounded-lg px-6 ${looks.solid} hover:opacity-(--hover-opacity) ${focus}`;
 
+export const DAY_NUMBER = '[font-family:var(--font-heading)] [letter-spacing:var(--tracking-heading,0)] [font-size-adjust:var(--heading-size-adjust,none)]';
 export const CARD_HEADING = `text-lg ${cardFace}`;
 
 export const SEGMENTS = 'inline-flex h-10 rounded-lg text-sm ring-1 ring-line ring-inset';

@@ -1,4 +1,4 @@
-import { CARD_HEADING, FILLED, OUTLINE, OUTLINE_FIT, PANEL, QUIET, WEEK_ROW } from '../lib/ui.ts';
+import { CARD_HEADING, DAY_NUMBER, FILLED, OUTLINE, OUTLINE_FIT, PANEL, QUIET, WEEK_ROW } from '../lib/ui.ts';
 import { icons } from '@popupcity/ui/src/components/icons.ts';
 import { addDays, addMonths, monthLabel, monthWeeks } from '../../src/calendar.ts';
 import { clock, parseClock, stepClock, typeClock, whenLabel, ymd } from '../../src/time.ts';
@@ -91,7 +91,7 @@ function open(button: HTMLElement, input: HTMLInputElement) {
                   'data-plain': '',
                   tabindex: day.day === date ? '0' : '-1',
                   'aria-label': day.day,
-                  class: `grid h-10 w-full cursor-pointer place-items-center rounded-lg tabular-nums focus-visible:outline-2 focus-visible:outline-ink ${
+                  class: `grid h-10 w-full cursor-pointer place-items-center rounded-lg tabular-nums ${DAY_NUMBER} focus-visible:outline-2 focus-visible:outline-ink ${
                     day.day === date ? 'bg-track text-ink' : `transition hover:bg-(--tone-hover) ${day.inMonth || day.today ? '' : 'text-ink-soft'}`
                   } ${day.today ? 'ring-1 ring-ink ring-inset' : ''}`,
                   onclick: () => {

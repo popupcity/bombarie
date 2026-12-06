@@ -28,7 +28,6 @@
   --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --weight-body: 400;
   --font-heading: 'Bebas Neue', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-heading-label: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --transform-heading: uppercase;
   --weight-heading: 400;
   --tracking-heading: 0.02em;
@@ -36,7 +35,8 @@
   --tracking-heading-card: 0.02em;
   --accent: var(--puc-purple);
   --heading-size-adjust: 0.84;
-  --weight-heading-label: 600;
+  --weight-heading-label: 400;
+  --tracking-heading-label: 0.04em;
   --font-heading-quiet: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --weight-heading-quiet: 400;
   --font-control: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
