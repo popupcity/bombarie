@@ -7,6 +7,8 @@
   --color-ink: var(--ink);
   --color-ink-soft: var(--ink-soft);
   --color-line: var(--line);
+  --color-accent: var(--accent, var(--ink));
+  --color-accent-soft: color-mix(in srgb, var(--accent, var(--ink)) 35%, var(--surface));
 }
 
 @theme static {

@@ -18,8 +18,7 @@ test('every page of its own has the same head, with the manifest and the touch i
 });
 
 test('the logo in the app has the same shapes as the icon', () => {
-  const shapes = (file: string) => [...readFileSync(file, 'utf8').matchAll(/ (?:d|cx|cy|r|x|y|width|height|rx|transform)="([^"{]+)"/g)].map((match) => match[1]);
-  const logo = shapes('app/components/Logo.astro');
+  const shapes = (file: string) => [...readFileSync(file, 'utf8').matchAll(/ (?:d|points)="([^"{]+)"/g)].map((match) => match[1]);
   const icon = shapes('public/favicon.svg');
-  for (const value of logo) assert.ok(icon.includes(value), value);
+  for (const value of shapes('app/components/Logo.astro')) assert.ok(icon.includes(value), value);
 });

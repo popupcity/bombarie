@@ -1,4 +1,5 @@
 @import '@fontsource-variable/inter/opsz.css';
+@import '@fontsource/bebas-neue/400.css';
 
 [data-theme='social'] {
   font-feature-settings: 'cv11', 'ss01';
@@ -26,11 +27,15 @@
   --arrow-plain: inline-block;
   --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --weight-body: 400;
-  --font-heading: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --weight-heading: 500;
-  --tracking-heading: -0.02em;
-  --weight-heading-card: 500;
-  --tracking-heading-card: -0.01em;
+  --font-heading: 'Bebas Neue', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading-label: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --transform-heading: uppercase;
+  --weight-heading: 400;
+  --tracking-heading: 0.02em;
+  --weight-heading-card: 400;
+  --tracking-heading-card: 0.02em;
+  --accent: var(--puc-purple);
+  --heading-size-adjust: 0.84;
   --weight-heading-label: 600;
   --font-heading-quiet: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --weight-heading-quiet: 400;
@@ -64,12 +69,10 @@
 }
 
 [data-theme='social'] [data-tone='accent'] {
-  --tone: var(--ink);
-  --tone-on: var(--surface);
-  --tone-text: var(--ink);
-  --tone-soft: color-mix(in srgb, var(--ink) 12%, transparent);
-  --tone-line: var(--line);
-  --tone-line-strong: color-mix(in srgb, var(--ink) 25%, transparent);
+  --tone: var(--accent);
+  --tone-on: var(--puc-charcoal);
+  --tone-text: light-dark(color-mix(in srgb, var(--accent) 45%, var(--puc-charcoal)), color-mix(in srgb, var(--accent) 70%, var(--puc-white)));
+  --tone-soft: color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 [data-theme='social'] [data-tone='info'] {
