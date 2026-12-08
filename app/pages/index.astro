@@ -1,8 +1,9 @@
 ---
 import ListView from '../components/ListView.astro';
 import App from '../layouts/App.astro';
+import { loadChannels } from '../../src/channels.ts';
 import { listGroups } from '../../src/calendar.ts';
-import { folderCountsOf, handleCardPost, loadCalendar, takeFlash } from '../lib/data.ts';
+import { folderCountsOf, handleCardPost, loadCalendar, root, takeFlash } from '../lib/data.ts';
 
 let problem = '';
 if (Astro.request.method === 'POST') {
@@ -13,10 +14,11 @@ if (Astro.request.method === 'POST') {
 
 const flash = takeFlash();
 const data = await loadCalendar();
+const first = Object.keys(loadChannels(root)).length === 0;
 ---
 
 <App data={data} view="list" title="List">
   {problem && <div hidden data-toast={problem} data-tone="bad" />}
   {flash && <div hidden data-toast={flash.text} data-tone={flash.tone} />}
-  <ListView groups={listGroups(data.cards, data.today)} today={data.today} folderCounts={folderCountsOf(data.cards)} />
+  <ListView groups={listGroups(data.cards, data.today)} today={data.today} folderCounts={folderCountsOf(data.cards)} first={first} />
 </App>

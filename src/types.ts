@@ -31,6 +31,7 @@ export const COMPOSE_URL: Partial<Record<Platform, string>> = {
 };
 
 export const PLATFORM_LABEL: Record<Platform, string> = { linkedin: 'LinkedIn', instagram: 'Instagram', facebook: 'Facebook', threads: 'Threads', bluesky: 'Bluesky', x: 'X', substack: 'Substack', website: 'Website' };
+export const FIRST_PLATFORMS: Platform[] = ['linkedin', 'instagram', 'facebook', 'threads'];
 
 export interface Channel {
   platform: Platform;

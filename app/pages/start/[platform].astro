@@ -1,0 +1,13 @@
+---
+import { addChannel, channelInfos, loadChannels } from '../../../src/channels.ts';
+import { createPost } from '../../../src/campaign.ts';
+import { FIRST_PLATFORMS, PLATFORM_LABEL } from '../../../src/types.ts';
+import { content, root } from '../../lib/data.ts';
+import { postHref } from '../../lib/ui.ts';
+
+const platform = FIRST_PLATFORMS.find((candidate) => candidate === Astro.params.platform);
+if (!platform || channelInfos(loadChannels(root)).length > 0) return Astro.redirect('/', 302);
+await addChannel(root, { platform, name: PLATFORM_LABEL[platform] });
+const made = await createPost(root, content, { title: '', channels: [PLATFORM_LABEL[platform]], by: Astro.locals.user });
+return Astro.redirect(postHref(`${made.folder}/${made.base}.md`), 303);
+---
