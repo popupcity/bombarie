@@ -212,7 +212,7 @@ test('a status change remembers who made it, other saves keep the name, and a ne
   assert.doesNotMatch(file(), /^by:/m);
 });
 
-test('images of a reply go along to a Threads variant and not to LinkedIn', async () => {
+test('replies do not go along to a new variant', async () => {
   const root = repo();
   const folder = '2026-11-20-expo';
   mkdirSync(join(root, 'channels'), { recursive: true });
@@ -220,6 +220,8 @@ test('images of a reply go along to a Threads variant and not to LinkedIn', asyn
   writeFileSync(join(root, 'posts', folder, 'pop-threads.md'), '---\ndate: 2026-11-20T10:30\n---\nPost\n\n---\n\nReply\n\n![](r.jpg)\n');
   rmSync(join(root, 'posts', folder, 'jeroen-linkedin.md'));
   await addVariant(root, fileContentStore(root), folder, 'pop-threads', 'jeroen-linkedin');
-  assert.equal(readFileSync(join(root, 'posts', folder, 'jeroen-linkedin.md'), 'utf8').includes('r.jpg'), false);
-  assert.match(readFileSync(join(root, 'posts', folder, 'jeroen-linkedin.md'), 'utf8'), /Reply/);
+  const made = readFileSync(join(root, 'posts', folder, 'jeroen-linkedin.md'), 'utf8');
+  assert.match(made, /Post/);
+  assert.equal(made.includes('Reply'), false);
+  assert.equal(made.includes('r.jpg'), false);
 });

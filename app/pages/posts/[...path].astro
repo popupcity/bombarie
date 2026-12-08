@@ -270,7 +270,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
               <div data-box class:list={[BANDS, 'relative']}>
                 <div class="flex flex-col divide-y divide-line">
                 <div class:list={[BAND, 'relative has-[>textarea[hidden]]:hidden']}>
-                  <textarea id="body" rows="1" hidden={variant.type === 'story' && !(fields.ok && fields.manual)} placeholder="Write your post. Type @ to mention." class:list={[BOX_TEXT, 'min-h-32 text-lg', (copyText || sealed) && 'pr-12']}>{shown}</textarea>
+                  <textarea id="body" rows="1" hidden={variant.type === 'story' && !(fields.ok && fields.manual)} placeholder="Write your post. Type @ to mention." class:list={[BOX_TEXT, 'min-h-32 text-lg', copyText && sealed ? 'pr-24' : (copyText || sealed) && 'pr-12']}>{shown}</textarea>
                 </div>
                 {
                   linkable && (
@@ -284,7 +284,7 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                 </div>
                 </div>
                 {sealed && <LockButton id="lock" class="absolute top-3 right-3" />}
-                <Button id="copy-text" type="button" variant="quiet" size="sm" icon aria-label="Copy text" title="Copy text" hidden={!copyText} class="absolute top-3 right-3"><Icon name="copy" /></Button>
+                <Button id="copy-text" type="button" variant="quiet" size="sm" icon aria-label="Copy text" title="Copy text" hidden={!copyText} class:list={['absolute top-3', sealed ? 'right-13' : 'right-3']}><Icon name="copy" /></Button>
               </div>
               </div>
             </div>
