@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-test('text sizes come from the scale: 10, 12, 14, 16, 18, 20, 24 and 32 px, and 8 px for initials in a 16 px avatar', () => {
+test('text sizes come from the scale: 10, 12, 14, 16, 18, 20, 24, 32 and 40 px, and 8 px for initials in a 16 px avatar', () => {
   const walk = (dir: string): string[] => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : /\.(astro|ts)$/.test(name) ? [join(dir, name)] : []));
   const found = walk('app')
     .filter((file) => !file.endsWith('PlatformPreview.astro'))

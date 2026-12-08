@@ -12,11 +12,11 @@ const { variant = 'section', as, quiet = false, class: className, ...rest } = As
 const sizes = {
   hero: 'text-5xl md:text-7xl',
   section: 'text-3xl md:text-5xl',
-  sub: 'text-xl md:text-2xl',
-  label: 'text-sm text-ink-soft',
-  page: 'text-2xl md:text-title',
-  block: 'text-xl md:text-2xl',
-  card: 'text-lg'
+  sub: 'text-2xl md:text-title',
+  label: 'text-lg text-ink-soft',
+  page: 'text-title md:text-display',
+  block: 'text-2xl md:text-title',
+  card: 'text-xl'
 };
 const tags = { hero: 'h1', section: 'h2', sub: 'h3', label: 'h4', page: 'h1', block: 'h2', card: 'h3' } as const;
 const Tag = as ?? tags[variant];
@@ -25,8 +25,8 @@ const face = quiet
   : variant === 'card'
     ? cardFace
     : variant === 'label'
-      ? '[font-family:var(--font-heading)] [font-weight:var(--weight-heading-label,var(--weight-heading))] [letter-spacing:var(--tracking-heading-label,0)] [text-transform:var(--transform-heading,none)] [font-size-adjust:var(--heading-size-adjust,none)]'
-      : '[font-family:var(--font-heading)] [font-weight:var(--weight-heading)] [letter-spacing:var(--tracking-heading,0)] [text-transform:var(--transform-heading,none)] [font-size-adjust:var(--heading-size-adjust,none)]';
+      ? '[font-family:var(--font-heading)] [font-weight:var(--weight-heading-label,var(--weight-heading))] [letter-spacing:var(--tracking-heading-label,0)] [text-transform:var(--transform-heading,none)]'
+      : '[font-family:var(--font-heading)] [font-weight:var(--weight-heading)] [letter-spacing:var(--tracking-heading,0)] [text-transform:var(--transform-heading,none)]';
 ---
 
 <Tag class:list={[sizes[variant], face, className]} {...rest}>

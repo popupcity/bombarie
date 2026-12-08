@@ -1,6 +1,6 @@
 import { icons } from '@popupcity/ui/src/components/icons.ts';
 import { addMonths, monthLabel, monthWeeks } from '../../src/calendar.ts';
-import { CARET, dotClass, dotTones, CARD_HEADING, DAY_NUMBER, OUTLINE, QUIET, SWAPPED, WEEK_ROW } from '../lib/ui.ts';
+import { CARET, dotClass, dotTones, CARD_HEADING, MONTH_HEADING, OUTLINE, QUIET, SWAPPED, WEEK_ROW } from '../lib/ui.ts';
 import { h } from './dom.ts';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -61,7 +61,7 @@ function start() {
         'div',
         { class: 'flex items-center justify-between' },
         h('button', { type: 'button', 'aria-label': 'Previous month', class: NAV, onclick: () => ((view = addMonths(view, -1)), render()) }, caret(true)),
-        h('span', { 'aria-live': 'polite', class: CARD_HEADING }, monthLabel(view)),
+        h('span', { 'aria-live': 'polite', class: MONTH_HEADING }, monthLabel(view)),
         h('button', { type: 'button', 'aria-label': 'Next month', class: NAV, onclick: () => ((view = addMonths(view, 1)), render()) }, caret(false))
       ),
       h(
@@ -83,7 +83,7 @@ function start() {
                 'data-drop-day': day.day,
                 'aria-label': day.day,
                 'aria-current': day.today ? 'date' : undefined,
-                class: `relative grid h-8 cursor-pointer place-items-center rounded-lg pb-1 text-sm tabular-nums ${DAY_NUMBER} focus-visible:outline-2 focus-visible:outline-ink ${
+                class: `relative grid h-8 cursor-pointer place-items-center rounded-lg pb-1 text-sm tabular-nums focus-visible:outline-2 focus-visible:outline-ink ${
                   day.today ? 'ring-1 ring-ink ring-inset' : ''
                 } ${
                   selected ? 'bg-track text-ink' : `transition hover:bg-(--tone-hover) ${day.inMonth ? (dots.length > 0 ? 'text-ink' : 'text-ink-soft') : 'text-ink-faint'}`

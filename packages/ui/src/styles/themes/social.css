@@ -1,5 +1,6 @@
 @import '@fontsource-variable/inter/opsz.css';
 @import '@fontsource/bebas-neue/400.css';
+@import '@fontsource-variable/fraunces/wght.css';
 
 [data-theme='social'] {
   font-feature-settings: 'cv11', 'ss01';
@@ -31,10 +32,11 @@
   --transform-heading: uppercase;
   --weight-heading: 400;
   --tracking-heading: 0.02em;
-  --weight-heading-card: 400;
-  --tracking-heading-card: 0.02em;
+  --font-heading-card: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --weight-heading-card: 600;
+  --tracking-heading-card: -0.01em;
+  --transform-heading-card: none;
   --accent: var(--puc-purple);
-  --heading-size-adjust: 0.84;
   --weight-heading-label: 400;
   --tracking-heading-label: 0.04em;
   --font-heading-quiet: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;

@@ -143,8 +143,8 @@ export const OUTLINE_FIT = `transition h-10 cursor-pointer rounded-lg ${looks.ou
 export const OUTLINE = `${OUTLINE_FIT} px-6`;
 export const FILLED = `transition h-10 cursor-pointer rounded-lg px-6 ${looks.solid} hover:opacity-(--hover-opacity) ${focus}`;
 
-export const DAY_NUMBER = '[font-family:var(--font-heading)] [letter-spacing:var(--tracking-heading,0)] [font-size-adjust:var(--heading-size-adjust,none)]';
-export const CARD_HEADING = `text-lg ${cardFace}`;
+export const CARD_HEADING = `text-xl ${cardFace}`;
+export const MONTH_HEADING = 'text-2xl [font-family:var(--font-heading)] [font-weight:var(--weight-heading)] [letter-spacing:var(--tracking-heading,0)] [text-transform:var(--transform-heading,none)]';
 
 export const SEGMENTS = 'inline-flex h-10 rounded-lg text-sm ring-1 ring-line ring-inset';
 export const SEGMENT = 'transition inline-flex h-full cursor-pointer items-center gap-2 rounded-lg px-4 text-ink-soft not-aria-pressed:not-aria-[current=page]:hover:bg-(--tone-hover) aria-pressed:bg-surface aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-line-strong aria-pressed:ring-inset aria-[current=page]:bg-surface aria-[current=page]:text-ink aria-[current=page]:ring-1 aria-[current=page]:ring-line-strong aria-[current=page]:ring-inset';
