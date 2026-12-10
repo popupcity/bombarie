@@ -114,3 +114,29 @@ test('a post that cannot be read is reported next to the list instead of vanishi
   assert.equal(listed.posts.length, 1);
   assert.match(listed.unreadable.join(), /Nobody/);
 });
+
+test('a draft gets a date and time, and only a real one', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Timed', channels: [{ channel: 'pop-linkedin', body: 'x' }, { channel: 'pop-instagram', body: 'y' }], date: '2026-12-11T09:00' });
+  for (const variant of made.variants) {
+    assert.match(variant.file, /date: 2026-12-11T09:00/);
+    assert.equal(variant.status, 'draft');
+  }
+  for (const date of ['2026-12-11', '2026-12-11T25:00', '2026-02-30T09:00', '2026-12-11T09:60', 'tomorrow'])
+    await assert.rejects(createDraft(ctx, { title: 'Bad', channels: [{ channel: 'pop-linkedin', body: 'x' }], date }), /date and time/);
+});
+
+test('update_draft changes the date alone, or the body alone, and still never plans', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Move', channels: [{ channel: 'pop-linkedin', body: 'Keep this' }], date: '2026-12-11T09:00' });
+  const path = made.variants[0]!.path.replace(/\.md$/, '');
+  const moved = await updateDraft(ctx, { path, date: '2026-12-12T14:30' });
+  assert.match(moved.variants[0]!.file, /date: 2026-12-12T14:30/);
+  assert.match(moved.variants[0]!.file, /Keep this/);
+  assert.equal(moved.variants[0]!.status, 'draft');
+  const reworded = await updateDraft(ctx, { path, body: 'New words' });
+  assert.match(reworded.variants[0]!.file, /date: 2026-12-12T14:30/);
+  assert.match(reworded.variants[0]!.file, /New words/);
+  await assert.rejects(updateDraft(ctx, { path }), /body, a date/);
+  await assert.rejects(updateDraft(ctx, { path, date: '2026-12-12' }), /date and time/);
+});

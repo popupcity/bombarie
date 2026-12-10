@@ -2,7 +2,7 @@ import { addVariant, createPost, loadCampaign, saveVariant, VARIANT_TYPES } from
 import type { Campaign } from './campaign.ts';
 import { channelInfos, loadChannels } from './channels.ts';
 import type { ContentStore } from './content-store.ts';
-import { statusOfRaw, withBody, withManual } from './frontmatter.ts';
+import { statusOfRaw, withBody, withDate, withManual } from './frontmatter.ts';
 import { tidyName } from './media.ts';
 import { readPosts } from './posts.ts';
 import type { StateStore } from './state.ts';
@@ -59,6 +59,15 @@ export function listChannels(ctx: McpContext): { channel: string; platform: stri
       }))
     );
 }
+
+const whenOf = (value: string | undefined): string | undefined => {
+  if (value === undefined) return undefined;
+  const parts = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(value);
+  const [year, month, day, hour, minute] = (parts?.slice(1) ?? []).map(Number);
+  const real = parts && new Date(Date.UTC(year!, month! - 1, day!, hour!, minute!));
+  if (!real || real.getUTCMonth() !== month! - 1 || real.getUTCDate() !== day! || hour! > 23 || minute! > 59) problem('date must be a date and time like 2026-12-11T09:00, in the installation time zone');
+  return value;
+};
 
 const dayOf = (value: string | undefined, name: string): string | undefined => {
   if (value === undefined) return undefined;
@@ -129,10 +138,12 @@ export async function getPost(ctx: McpContext, input: { path: string }) {
   return { folder, variants: await Promise.all(variants.map((variant) => describe(ctx, folder, variant))) };
 }
 
-async function setBody(ctx: McpContext, folder: string, base: string, body: string, manual: boolean | undefined) {
+async function change(ctx: McpContext, folder: string, base: string, edit: { body?: string | undefined; date?: string | undefined; manual?: boolean | undefined }) {
   const current = campaignOf(ctx, folder).variants.find((variant) => variant.base === base) ?? problem('post not found');
-  let raw = withBody(current.raw, body);
-  if (manual) raw = withManual(raw, true);
+  let raw = current.raw;
+  if (edit.body !== undefined) raw = withBody(raw, edit.body);
+  if (edit.date !== undefined) raw = withDate(raw, edit.date);
+  if (edit.manual) raw = withManual(raw, true);
   await saveVariant(ctx.root, ctx.store, folder, base, { raw, revision: current.revision, by: ctx.user }, ctx.now);
 }
 
@@ -160,22 +171,24 @@ export async function createDraft(
     if (images.some((image) => image.bytes.length === 0)) problem('a media file is empty or not base64');
     if (images.reduce((sum, image) => sum + image.bytes.length, 0) > MAX_BYTES) problem('media are over 25 MB together');
     if (new Set(images.map((image) => image.name)).size !== images.length) problem('two media files end up with the same name');
-    const day = dayOf(input.date, 'date');
-    const made = await createPost(ctx.root, ctx.store, { title: input.title, channels: names, ...(day && { day }), images, by: ctx.user }, ctx.now);
-    for (const entry of input.channels) await setBody(ctx, made.folder, entry.channel, entry.body, entry.manual);
+    const date = whenOf(input.date);
+    const made = await createPost(ctx.root, ctx.store, { title: input.title, channels: names, images, by: ctx.user }, ctx.now);
+    for (const entry of input.channels) await change(ctx, made.folder, entry.channel, { body: entry.body, date, manual: entry.manual });
     if (input.client_request_id) await ctx.requests.set(input.client_request_id, made.folder);
     return getPost(ctx, { path: made.folder });
   });
 }
 
-export async function updateDraft(ctx: McpContext, input: { path: string; body: string; revision?: string | undefined; manual?: true | undefined }) {
+export async function updateDraft(ctx: McpContext, input: { path: string; body?: string | undefined; date?: string | undefined; revision?: string | undefined; manual?: true | undefined }) {
   return guard(async () => {
+    if (input.body === undefined && input.date === undefined && !input.manual) problem('give a body, a date or both');
+    const date = whenOf(input.date);
     const { folder, base } = folderOf(input.path);
     if (!base) problem('path must be folder/channel');
     const current = campaignOf(ctx, folder).variants.find((variant) => variant.base === base) ?? problem('post not found');
     if ((await ctx.states.get(`${folder}/${base}.md`)) || statusOfRaw(current.raw) !== 'draft') problem('only a draft that was never planned can be changed');
     if (input.revision && input.revision !== current.revision) problem('the post changed since you read it; read it again');
-    await setBody(ctx, folder, base!, input.body, input.manual);
+    await change(ctx, folder, base!, { body: input.body, date, manual: input.manual });
     return getPost(ctx, { path: `${folder}/${base}` });
   });
 }
@@ -186,7 +199,7 @@ export async function addVariantTo(ctx: McpContext, input: { path: string; chann
     if (base) problem('path must be the post folder');
     const campaign = campaignOf(ctx, folder);
     const created = await addVariant(ctx.root, ctx.store, folder, campaign.variants[0]!.base, input.channel, ctx.user);
-    await setBody(ctx, folder, created, input.body, input.manual);
+    await change(ctx, folder, created, { body: input.body, manual: input.manual });
     return getPost(ctx, { path: `${folder}/${created}` });
   });
 }

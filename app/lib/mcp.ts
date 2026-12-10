@@ -78,7 +78,7 @@ function serverFor(token: McpToken): McpServer {
       inputSchema: {
         title: z.string(),
         channels: z.array(draftChannel).min(1).max(8),
-        date: z.string().optional().describe('A placeholder day while drafting, 2026-12-24'),
+        date: z.string().optional().describe('Date and time in the installation time zone, 2026-12-11T09:00. The post stays a draft; a person plans it in Bombarie.'),
         media: z.array(z.object({ filename: z.string(), content_base64: z.string() })).max(10).optional(),
         client_request_id: z.string().optional().describe('Repeat the same id to get the same post back instead of a second one')
       }
@@ -87,7 +87,7 @@ function serverFor(token: McpToken): McpServer {
   );
   server.registerTool(
     'update_draft',
-    { description: 'Replace the body of one channel file of a draft. Refuses planned or posted posts.', inputSchema: { path: z.string().describe('folder/channel'), body: z.string(), revision: z.string().optional().describe('The revision you read; refused if the post changed since'), manual: z.literal(true).optional() } },
+    { description: 'Change the body, the date or both of one channel file of a draft. Refuses planned or posted posts, and never plans.', inputSchema: { path: z.string().describe('folder/channel'), body: z.string().optional(), date: z.string().optional().describe('Date and time in the installation time zone, 2026-12-11T09:00'), revision: z.string().optional().describe('The revision you read; refused if the post changed since'), manual: z.literal(true).optional() } },
     (input) => run('update_draft', input.path, () => updateDraft(ctx, input))()
   );
   server.registerTool(

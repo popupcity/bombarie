@@ -153,39 +153,39 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
       }
       <Section title="Agents">
         <div class="grid gap-4 md:gap-8 lg:grid-cols-3">
-          <div class="flex flex-col gap-4 lg:col-span-2">
-            <Card class="flex items-center gap-4">
-              <Text class="min-w-0 flex-1">{agentsOn ? 'On' : 'Off'}</Text>
-              <form method="post">
-                <input type="hidden" name="part" value="mcp" />
-                <Button type="submit" name="action" value={agentsOn ? 'off' : 'on'} variant="outline">{agentsOn ? 'Turn off' : 'Turn on'}</Button>
-              </form>
-            </Card>
+          <div class="flex flex-col items-start gap-4 lg:col-span-2 lg:w-full">
             {
-              agentsOn && (
+              agentsOn ? (
                 <>
-                  <CopyField id="mcp-address" label="Address" value={`${Astro.url.origin}/mcp`} />
-                  <ul class="flex flex-col gap-4">
-                    {agentTokens.map((item) => (
-                      <Card as="li" class="flex items-center gap-4">
-                        <Text class="min-w-0 flex-1 truncate">{item.name}</Text>
-                        <Text variant="fine" class="text-ink-soft">{item.user}</Text>
-                        <form method="post">
-                          <input type="hidden" name="part" value="mcp" />
-                          <input type="hidden" name="id" value={item.id} />
-                          <TrashButton type="submit" name="action" value="remove" label={`Revoke ${item.name}`} title="Revoke" />
-                        </form>
-                      </Card>
-                    ))}
-                  </ul>
-                  <Card as="form" method="post" class="flex items-center gap-3">
-                    <input type="hidden" name="part" value="mcp" />
-                    <Input id="token-name" name="name" label="Token name" placeholder="Token name" required autocomplete="off" />
-                    <Button type="submit" name="action" value="add">Add token</Button>
+                  <div class="w-full"><CopyField id="mcp-address" label="Address" value={`${Astro.url.origin}/mcp`} /></div>
+                  <Card class="flex w-full flex-col gap-4">
+                    {agentTokens.length > 0 && (
+                      <ul class="flex flex-col divide-y divide-line">
+                        {agentTokens.map((item) => (
+                          <li class="flex items-center gap-4 py-4 first:pt-0">
+                            <Text class="min-w-0 flex-1 truncate">{item.name}</Text>
+                            <form method="post">
+                              <input type="hidden" name="part" value="mcp" />
+                              <input type="hidden" name="id" value={item.id} />
+                              <TrashButton type="submit" name="action" value="remove" label={`Revoke ${item.name}`} title="Revoke" />
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <form method="post" class="flex items-center gap-3">
+                      <input type="hidden" name="part" value="mcp" />
+                      <Input id="token-name" name="name" label="Token name" placeholder="Token name" required autocomplete="off" />
+                      <Button type="submit" name="action" value="add">Add token</Button>
+                    </form>
                   </Card>
                 </>
-              )
+              ) : null
             }
+            <form method="post">
+              <input type="hidden" name="part" value="mcp" />
+              <Button type="submit" name="action" value={agentsOn ? 'off' : 'on'} variant="outline">{agentsOn ? 'Turn off' : 'Turn on'}</Button>
+            </form>
           </div>
         </div>
       </Section>

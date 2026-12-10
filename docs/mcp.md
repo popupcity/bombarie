@@ -49,15 +49,14 @@ engineering. The repo's own `AGENTS.md` is for product developers, not this.
 | `get_post` | draft | One post file: frontmatter, body, media list, state |
 | `create_draft` | draft | New post folder + one file per channel + media, no `status` |
 | `add_variant` | draft | Add a channel file to an existing draft post |
-| `update_draft` | draft | Replace body/frontmatter of a draft; refuses planned or posted |
+| `update_draft` | draft | Replace the body, change the date, or both, of a draft; refuses planned or posted |
 | `schedule_post` | schedule | Set `date` + `status: planned` on a draft |
 | `unschedule_post` | schedule | Remove `status`, back to draft |
 
 No delete tool in v1. No tool touches `config/`, tokens or channel setup.
 
 `create_draft` input: `channels` (a list of `{ channel, body }`, one variant
-file per entry, for example `[{ "channel": "pop-linkedin", "body": "..." }]`), `title`, optional `date` (a placeholder while
-drafting), `media`: up to 10 files as `{ filename, content_base64 }`, 25 MB
+file per entry, for example `[{ "channel": "pop-linkedin", "body": "..." }]`), `title`, optional `date` (date and time such as `2026-12-11T09:00`, in the installation's time zone; day-only is refused; the post stays a draft), `media`: up to 10 files as `{ filename, content_base64 }`, 25 MB
 total. Base64 only; the server never fetches URLs an agent supplies. Output:
 post path and the files as written, so the agent can show the user exactly
 what exists. `add_variant` takes a post path, one channel and a body; like
@@ -81,6 +80,7 @@ in `config/mcp-requests.json`, pruned after 30 days. Still no database.
 - Draft by default. `create_draft` cannot set `status: planned`, whatever
   the input says; only `schedule_post` can, and only with the `schedule`
   scope.
+- `date` is always a local date and time in the installation's time zone (the same form as the file); `create_draft` and `update_draft` set it on a draft and never plan it.
 - Same validation as the UI: unknown channel, unparseable date, media
   referenced but not uploaded, or a date in the past for scheduling are
   errors with a plain message, not silent fixes.
