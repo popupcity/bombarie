@@ -153,34 +153,31 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
       }
       <Section title="Agents">
         <div class="grid gap-4 md:gap-8 lg:grid-cols-3">
-          <div class="flex flex-col items-start gap-4 lg:col-span-2 lg:w-full">
+          <div class="flex flex-col gap-4 lg:col-span-2">
             {
-              agentsOn ? (
+              agentsOn && (
                 <>
-                  <div class="w-full"><CopyField id="mcp-address" label="Address" value={`${Astro.url.origin}/mcp`} /></div>
-                  <Card class="flex w-full flex-col gap-4">
-                    {agentTokens.length > 0 && (
-                      <ul class="flex flex-col divide-y divide-line">
-                        {agentTokens.map((item) => (
-                          <li class="flex items-center gap-4 py-4 first:pt-0">
-                            <Text class="min-w-0 flex-1 truncate">{item.name}</Text>
-                            <form method="post">
-                              <input type="hidden" name="part" value="mcp" />
-                              <input type="hidden" name="id" value={item.id} />
-                              <TrashButton type="submit" name="action" value="remove" label={`Revoke ${item.name}`} title="Revoke" />
-                            </form>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <form method="post" class="flex items-center gap-3">
-                      <input type="hidden" name="part" value="mcp" />
-                      <Input id="token-name" name="name" label="Token name" placeholder="Token name" required autocomplete="off" />
-                      <Button type="submit" name="action" value="add">Add token</Button>
-                    </form>
+                  <CopyField id="mcp-address" label="Address" value={`${Astro.url.origin}/mcp`} />
+                  <ul class="flex flex-col gap-4">
+                    {agentTokens.map((item) => (
+                      <Card as="li" class="flex items-center gap-4">
+                        <Text class="min-w-0 flex-1 truncate">{item.name}</Text>
+                        <form method="post">
+                          <input type="hidden" name="part" value="mcp" />
+                          <input type="hidden" name="id" value={item.id} />
+                          <TrashButton type="submit" name="action" value="remove" label={`Revoke ${item.name}`} title="Revoke" />
+                        </form>
+                      </Card>
+                    ))}
+                  </ul>
+                  <Card as="form" id="add-token" method="post" hidden class="flex items-center gap-3 data-[open]:flex">
+                    <input type="hidden" name="part" value="mcp" />
+                    <Input id="token-name" name="name" label="Name" placeholder="Name" required autocomplete="off" />
+                    <Button type="submit" name="action" value="add">Add</Button>
                   </Card>
+                  <div><Button id="add-token-open" type="button" variant="outline"><Icon name="plus" weight="bold" />Add token</Button></div>
                 </>
-              ) : null
+              )
             }
             <form method="post">
               <input type="hidden" name="part" value="mcp" />
@@ -248,14 +245,16 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
       const confirm = document.getElementById('zone-confirm') as HTMLDialogElement | null;
       save?.addEventListener('click', () => confirm?.showModal());
       document.getElementById('zone-cancel')?.addEventListener('click', () => confirm?.close());
-      const open = document.getElementById('add-user-open');
-      const form = document.getElementById('add-user');
-      open?.addEventListener('click', () => {
-        if (!form) return;
-        form.hidden = false;
-        open.hidden = true;
-        form.querySelector('input')?.focus();
-      });
+      for (const [openId, formId] of [['add-user-open', 'add-user'], ['add-token-open', 'add-token']]) {
+        const open = document.getElementById(openId!);
+        const form = document.getElementById(formId!);
+        open?.addEventListener('click', () => {
+          if (!form) return;
+          form.hidden = false;
+          open.hidden = true;
+          form.querySelector('input')?.focus();
+        });
+      }
     </script>
   </Fragment>
 </Shell>
