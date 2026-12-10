@@ -4,6 +4,7 @@ import { channelInfos, loadChannels } from './channels.ts';
 import type { ContentStore } from './content-store.ts';
 import { statusOfRaw, withBody, withDate, withManual } from './frontmatter.ts';
 import { tidyName } from './media.ts';
+import { allMedia } from './parts.ts';
 import { readPosts } from './posts.ts';
 import type { StateStore } from './state.ts';
 import { statusOf } from './calendar.ts';
@@ -110,6 +111,8 @@ export async function listPosts(ctx: McpContext, input: { from?: string | undefi
 async function describe(ctx: McpContext, folder: string, variant: Variant) {
   const id = `${folder}/${variant.base}.md`;
   const state = await ctx.states.get(id);
+  const missing: string[] = [];
+  for (const name of variant.fields.ok ? allMedia(variant.fields.images, variant.fields.body) : []) if (!(await ctx.store.readFile(`posts/${folder}/${name}`))) missing.push(`the picture ${name} is not in the post folder; upload it as media`);
   return {
     path: id,
     channel: variant.channel,
@@ -118,7 +121,7 @@ async function describe(ctx: McpContext, folder: string, variant: Variant) {
     status: state ? state.status : statusOfRaw(variant.raw),
     revision: variant.revision,
     file: variant.raw,
-    problems: [...(variant.error ? [variant.error] : []), ...variant.issues]
+    problems: [...(variant.error ? [variant.error] : []), ...variant.issues, ...missing]
   };
 }
 
@@ -147,6 +150,23 @@ async function change(ctx: McpContext, folder: string, base: string, edit: { bod
   await saveVariant(ctx.root, ctx.store, folder, base, { raw, revision: current.revision, by: ctx.user }, ctx.now);
 }
 
+export type Media = { filename: string; content_base64: string }[];
+
+function decodeMedia(media: Media | undefined): { name: string; bytes: Uint8Array }[] {
+  const list = media ?? [];
+  if (list.length > MAX_FILES) problem(`at most ${MAX_FILES} media files`);
+  const images = list.map((file) => ({ name: tidyName(file.filename), bytes: new Uint8Array(Buffer.from(file.content_base64, 'base64')) }));
+  if (images.some((image) => image.bytes.length === 0)) problem('a media file is empty or not base64');
+  if (images.reduce((sum, image) => sum + image.bytes.length, 0) > MAX_BYTES) problem('media are over 25 MB together');
+  if (new Set(images.map((image) => image.name)).size !== images.length) problem('two media files end up with the same name');
+  return images;
+}
+
+async function saveMedia(ctx: McpContext, folder: string, images: { name: string; bytes: Uint8Array }[]): Promise<void> {
+  for (const image of images) if (await ctx.store.readFile(`posts/${folder}/${image.name}`)) problem(`${image.name} is already in this post; use another file name`);
+  for (const image of images) await ctx.store.writeFile(`posts/${folder}/${image.name}`, image.bytes);
+}
+
 export interface DraftChannel {
   channel: string;
   body: string;
@@ -155,7 +175,7 @@ export interface DraftChannel {
 
 export async function createDraft(
   ctx: McpContext,
-  input: { title: string; channels: DraftChannel[]; date?: string | undefined; media?: { filename: string; content_base64: string }[] | undefined; client_request_id?: string | undefined }
+  input: { title: string; channels: DraftChannel[]; date?: string | undefined; media?: Media | undefined; client_request_id?: string | undefined }
 ) {
   return guard(async () => {
     if (input.client_request_id) {
@@ -165,40 +185,40 @@ export async function createDraft(
     if (input.channels.length === 0 || input.channels.length > MAX_CHANNELS) problem(`give between 1 and ${MAX_CHANNELS} channels`);
     const names = input.channels.map((entry) => entry.channel);
     if (new Set(names).size !== names.length) problem('a channel can appear only once');
-    const media = input.media ?? [];
-    if (media.length > MAX_FILES) problem(`at most ${MAX_FILES} media files`);
-    const images = media.map((file) => ({ name: tidyName(file.filename), bytes: new Uint8Array(Buffer.from(file.content_base64, 'base64')) }));
-    if (images.some((image) => image.bytes.length === 0)) problem('a media file is empty or not base64');
-    if (images.reduce((sum, image) => sum + image.bytes.length, 0) > MAX_BYTES) problem('media are over 25 MB together');
-    if (new Set(images.map((image) => image.name)).size !== images.length) problem('two media files end up with the same name');
+    const images = decodeMedia(input.media);
     const date = whenOf(input.date);
-    const made = await createPost(ctx.root, ctx.store, { title: input.title, channels: names, images, by: ctx.user }, ctx.now);
+    const made = await createPost(ctx.root, ctx.store, { title: input.title, channels: names, by: ctx.user }, ctx.now);
+    await saveMedia(ctx, made.folder, images);
     for (const entry of input.channels) await change(ctx, made.folder, entry.channel, { body: entry.body, date, manual: entry.manual });
     if (input.client_request_id) await ctx.requests.set(input.client_request_id, made.folder);
     return getPost(ctx, { path: made.folder });
   });
 }
 
-export async function updateDraft(ctx: McpContext, input: { path: string; body?: string | undefined; date?: string | undefined; revision?: string | undefined; manual?: true | undefined }) {
+export async function updateDraft(ctx: McpContext, input: { path: string; body?: string | undefined; date?: string | undefined; media?: Media | undefined; revision?: string | undefined; manual?: true | undefined }) {
   return guard(async () => {
-    if (input.body === undefined && input.date === undefined && !input.manual) problem('give a body, a date or both');
+    if (input.body === undefined && input.date === undefined && !input.manual && !input.media) problem('give a body, a date, media or a mix');
+    const images = decodeMedia(input.media);
     const date = whenOf(input.date);
     const { folder, base } = folderOf(input.path);
     if (!base) problem('path must be folder/channel');
     const current = campaignOf(ctx, folder).variants.find((variant) => variant.base === base) ?? problem('post not found');
     if ((await ctx.states.get(`${folder}/${base}.md`)) || statusOfRaw(current.raw) !== 'draft') problem('only a draft that was never planned can be changed');
     if (input.revision && input.revision !== current.revision) problem('the post changed since you read it; read it again');
+    await saveMedia(ctx, folder, images);
     await change(ctx, folder, base!, { body: input.body, date, manual: input.manual });
     return getPost(ctx, { path: `${folder}/${base}` });
   });
 }
 
-export async function addVariantTo(ctx: McpContext, input: { path: string; channel: string; body: string; manual?: true | undefined }) {
+export async function addVariantTo(ctx: McpContext, input: { path: string; channel: string; body: string; media?: Media | undefined; manual?: true | undefined }) {
   return guard(async () => {
+    const images = decodeMedia(input.media);
     const { folder, base } = folderOf(input.path);
     if (base) problem('path must be the post folder');
     const campaign = campaignOf(ctx, folder);
     const created = await addVariant(ctx.root, ctx.store, folder, campaign.variants[0]!.base, input.channel, ctx.user);
+    await saveMedia(ctx, folder, images);
     await change(ctx, folder, created, { body: input.body, manual: input.manual });
     return getPost(ctx, { path: `${folder}/${created}` });
   });

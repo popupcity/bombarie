@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { loadCampaign } from './campaign.ts';
 import { fileContentStore } from './content-store.ts';
 import { McpProblem, addVariantTo, createDraft, getPost, listChannels, listPosts, updateDraft } from './mcp.ts';
 import type { McpContext } from './mcp.ts';
@@ -14,14 +15,14 @@ function context(): McpContext {
   mkdirSync(join(root, 'posts'), { recursive: true });
   mkdirSync(join(root, 'entities'), { recursive: true });
   mkdirSync(join(root, 'channels'), { recursive: true });
-  writeFileSync(join(root, 'channels', 'channels.yml'), 'pop-linkedin:\n  platform: linkedin\n  kind: person\n  urn: urn:li:person:abc\npop-instagram:\n  platform: instagram\n  username: pop\nfeed-substack:\n  platform: website\n');
+  writeFileSync(join(root, 'channels', 'channels.yml'), 'pop-linkedin:\n  platform: linkedin\n  kind: person\n  urn: urn:li:person:abc\nsecond-linkedin:\n  platform: linkedin\n  kind: person\n  urn: urn:li:person:def\npop-instagram:\n  platform: instagram\n  username: pop\npop-threads:\n  platform: threads\nfeed-substack:\n  platform: website\n');
   const seen = new Map<string, string>();
   return { root, store: fileContentStore(root), states: fileStore(root), user: 'jeroen', requests: { get: async (id) => seen.get(id), set: async (id, folder) => void seen.set(id, folder) }, now: new Date('2026-12-10T09:00:00') };
 }
 
 test('channels list the names a draft accepts, with typed variants and without feed-only channels', () => {
   const names = listChannels(context()).map((entry) => entry.channel);
-  assert.deepEqual(names, ['pop-instagram', 'pop-instagram-story', 'pop-linkedin']);
+  assert.deepEqual(names, ['pop-instagram', 'pop-instagram-story', 'pop-linkedin', 'pop-threads', 'second-linkedin']);
 });
 
 test('a draft is created per channel with its own body, as a draft, by the token user', async () => {
@@ -139,4 +140,54 @@ test('update_draft changes the date alone, or the body alone, and still never pl
   assert.match(reworded.variants[0]!.file, /New words/);
   await assert.rejects(updateDraft(ctx, { path }), /body, a date/);
   await assert.rejects(updateDraft(ctx, { path, date: '2026-12-12' }), /date and time/);
+});
+
+test('a reply can name its author and a delay', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Thread', channels: [{ channel: 'pop-linkedin', body: 'Post\n\n--- second-linkedin +1h\n\nReply text' }] });
+  assert.deepEqual(made.variants[0]!.problems, []);
+  const post = loadCampaign(ctx.root, made.folder)!.variants[0]!.post!;
+  assert.deepEqual(post.replies, ['Reply text']);
+  assert.deepEqual(post.replyBy, ['second-linkedin']);
+  assert.deepEqual(post.replyAfter, [60]);
+});
+
+const JPEG = Buffer.from('jpegbytes').toString('base64');
+
+test('media go where the body puts them: a picture of the post and a picture of a reply stay apart', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, {
+    title: 'Pictures',
+    channels: [{ channel: 'pop-threads', body: 'Post\n\n![](a.jpg)\n\n---\n\nReply\n\n![](b.jpg)\n\n[link](https://example.com/x)' }],
+    media: [{ filename: 'a.jpg', content_base64: JPEG }, { filename: 'b.jpg', content_base64: JPEG }]
+  });
+  assert.deepEqual(made.variants[0]!.problems, []);
+  const post = loadCampaign(ctx.root, made.folder)!.variants[0]!.post!;
+  assert.deepEqual(post.images, ['a.jpg']);
+  assert.deepEqual(post.replyImages, [['b.jpg']]);
+  assert.deepEqual(post.replyLinks, ['https://example.com/x']);
+});
+
+test('the platform rules still speak: a LinkedIn reply with a picture comes back as a problem', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'No', channels: [{ channel: 'pop-linkedin', body: 'Post\n\n---\n\nReply\n\n![](r.jpg)' }], media: [{ filename: 'r.jpg', content_base64: JPEG }] });
+  assert.match(made.variants[0]!.problems.join(), /LinkedIn reply cannot take images/);
+});
+
+test('a picture the body names but nobody uploaded is a problem, and update_draft can upload it', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Late', channels: [{ channel: 'pop-linkedin', body: 'Post\n\n![](later.jpg)' }] });
+  assert.match(made.variants[0]!.problems.join(), /later\.jpg is not in the post folder/);
+  const path = made.variants[0]!.path.replace(/\.md$/, '');
+  const fixed = await updateDraft(ctx, { path, media: [{ filename: 'later.jpg', content_base64: JPEG }] });
+  assert.deepEqual(fixed.variants[0]!.problems, []);
+  await assert.rejects(updateDraft(ctx, { path, media: [{ filename: 'later.jpg', content_base64: JPEG }] }), /already in this post/);
+});
+
+test('add_variant takes media too', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'More', channels: [{ channel: 'pop-linkedin', body: 'a' }] });
+  const added = await addVariantTo(ctx, { path: made.folder, channel: 'pop-threads', body: 'b\n\n![](t.jpg)', media: [{ filename: 't.jpg', content_base64: JPEG }] });
+  assert.deepEqual(added.variants[0]!.problems, []);
+  assert.ok(existsSync(join(ctx.root, 'posts', made.folder, 't.jpg')));
 });

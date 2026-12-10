@@ -43,6 +43,10 @@ const requests: RequestLog = {
   }
 };
 
+const BODY = 'Plain text, no markdown; [[Name]] is the only link form. A line --- starts a reply; "--- <person>-linkedin" lets another personal LinkedIn channel post it and "--- +1h" (+30m, +1d) delays it. A line ![](file.jpg) or [link](https://...) under a part belongs to that part.';
+
+const MEDIA = z.array(z.object({ filename: z.string(), content_base64: z.string() })).max(10).optional().describe('Files for the post folder, base64, 25 MB together. Where a picture appears is decided by a ![](file.jpg) line in the body.');
+
 const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
 
 function serverFor(token: McpToken): McpServer {
@@ -59,7 +63,7 @@ function serverFor(token: McpToken): McpServer {
     }
   };
   const server = new McpServer({ name: 'bombarie', version: '1.0.0' });
-  const draftChannel = z.object({ channel: z.string().describe('A channel name from list_channels'), body: z.string().describe('Plain text. [[Name]] is the only link form; no markdown.'), manual: z.literal(true).optional().describe('Only remind, never post automatically') });
+  const draftChannel = z.object({ channel: z.string().describe('A channel name from list_channels'), body: z.string().describe(BODY), manual: z.literal(true).optional().describe('Only remind, never post automatically') });
   server.registerTool('list_channels', { description: 'Channels a draft can be made for, with typed variants such as stories.' }, run('list_channels', '', () => listChannels(ctx)));
   server.registerTool(
     'list_posts',
@@ -79,7 +83,7 @@ function serverFor(token: McpToken): McpServer {
         title: z.string(),
         channels: z.array(draftChannel).min(1).max(8),
         date: z.string().optional().describe('Date and time in the installation time zone, 2026-12-11T09:00. The post stays a draft; a person plans it in Bombarie.'),
-        media: z.array(z.object({ filename: z.string(), content_base64: z.string() })).max(10).optional(),
+        media: MEDIA,
         client_request_id: z.string().optional().describe('Repeat the same id to get the same post back instead of a second one')
       }
     },
@@ -87,12 +91,12 @@ function serverFor(token: McpToken): McpServer {
   );
   server.registerTool(
     'update_draft',
-    { description: 'Change the body, the date or both of one channel file of a draft. Refuses planned or posted posts, and never plans.', inputSchema: { path: z.string().describe('folder/channel'), body: z.string().optional(), date: z.string().optional().describe('Date and time in the installation time zone, 2026-12-11T09:00'), revision: z.string().optional().describe('The revision you read; refused if the post changed since'), manual: z.literal(true).optional() } },
+    { description: 'Change the body, the date or both of one channel file of a draft. Refuses planned or posted posts, and never plans.', inputSchema: { path: z.string().describe('folder/channel'), body: z.string().optional().describe(BODY), date: z.string().optional().describe('Date and time in the installation time zone, 2026-12-11T09:00'), media: MEDIA, revision: z.string().optional().describe('The revision you read; refused if the post changed since'), manual: z.literal(true).optional() } },
     (input) => run('update_draft', input.path, () => updateDraft(ctx, input))()
   );
   server.registerTool(
     'add_variant',
-    { description: 'Add a channel file to an existing draft post. Replies of other variants are not copied.', inputSchema: { path: z.string().describe('The post folder'), channel: z.string(), body: z.string(), manual: z.literal(true).optional() } },
+    { description: 'Add a channel file to an existing draft post. Replies of other variants are not copied.', inputSchema: { path: z.string().describe('The post folder'), channel: z.string(), body: z.string().describe(BODY), media: MEDIA, manual: z.literal(true).optional() } },
     (input) => run('add_variant', `${input.path} ${input.channel}`, () => addVariantTo(ctx, input))()
   );
   return server;
