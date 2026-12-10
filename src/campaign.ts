@@ -37,7 +37,7 @@ interface Variant {
   preview: Preview;
 }
 
-interface Campaign {
+export interface Campaign {
   folder: string;
   title: string;
   variants: Variant[];

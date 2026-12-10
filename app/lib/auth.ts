@@ -7,7 +7,7 @@ import { hasAdmin, roleOf, validName } from '../../src/users.ts';
 
 export const COOKIE = 'bombarie_session';
 export const CHALLENGE_COOKIE = 'bombarie_passkey';
-export const OPEN = ['/login', '/login/', '/join', '/recover', '/passkey/', '/setup', '/public/', '/healthz', '/api/telegram'];
+export const OPEN = ['/login', '/login/', '/join', '/recover', '/passkey/', '/setup', '/public/', '/healthz', '/api/telegram', '/mcp'];
 
 export const RECOVERY = randomBytes(16).toString('hex');
 const STARTED = Date.now();

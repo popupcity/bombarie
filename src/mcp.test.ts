@@ -1,0 +1,116 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileContentStore } from './content-store.ts';
+import { McpProblem, addVariantTo, createDraft, getPost, listChannels, listPosts, updateDraft } from './mcp.ts';
+import type { McpContext } from './mcp.ts';
+import { addToken, findToken, limited, parseTokens, removeToken } from './mcp-tokens.ts';
+import { fileStore } from './state.ts';
+
+function context(): McpContext {
+  const root = mkdtempSync(join(tmpdir(), 'mcp-'));
+  mkdirSync(join(root, 'posts'), { recursive: true });
+  mkdirSync(join(root, 'entities'), { recursive: true });
+  mkdirSync(join(root, 'channels'), { recursive: true });
+  writeFileSync(join(root, 'channels', 'channels.yml'), 'pop-linkedin:\n  platform: linkedin\n  kind: person\n  urn: urn:li:person:abc\npop-instagram:\n  platform: instagram\n  username: pop\nfeed-substack:\n  platform: website\n');
+  const seen = new Map<string, string>();
+  return { root, store: fileContentStore(root), states: fileStore(root), user: 'jeroen', requests: { get: async (id) => seen.get(id), set: async (id, folder) => void seen.set(id, folder) }, now: new Date('2026-12-10T09:00:00') };
+}
+
+test('channels list the names a draft accepts, with typed variants and without feed-only channels', () => {
+  const names = listChannels(context()).map((entry) => entry.channel);
+  assert.deepEqual(names, ['pop-instagram', 'pop-instagram-story', 'pop-linkedin']);
+});
+
+test('a draft is created per channel with its own body, as a draft, by the token user', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Expo opens', channels: [{ channel: 'pop-linkedin', body: 'Long text' }, { channel: 'pop-instagram', body: 'Short' }] });
+  assert.equal(made.variants.length, 2);
+  const linkedin = made.variants.find((variant) => variant.channel === 'pop-linkedin')!;
+  assert.match(linkedin.file, /Long text/);
+  assert.match(linkedin.file, /by: jeroen/);
+  assert.equal(linkedin.status, 'draft');
+  assert.doesNotMatch(linkedin.file, /status: planned/);
+});
+
+test('the same request id returns the existing post and no second folder', async () => {
+  const ctx = context();
+  const first = await createDraft(ctx, { title: 'Once', channels: [{ channel: 'pop-linkedin', body: 'a' }], client_request_id: 'r1' });
+  const again = await createDraft(ctx, { title: 'Once', channels: [{ channel: 'pop-linkedin', body: 'a' }], client_request_id: 'r1' });
+  assert.equal(again.folder, first.folder);
+  assert.equal((await listPosts(ctx, {})).posts.length, 1);
+});
+
+test('media are stored in the post folder under a tidy name and nothing escapes it', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Pic', channels: [{ channel: 'pop-linkedin', body: 'x' }], media: [{ filename: '../../Evil Name.JPG', content_base64: Buffer.from('jpegbytes').toString('base64') }] });
+  assert.ok(existsSync(join(ctx.root, 'posts', made.folder, 'evil-name.jpg')));
+  assert.equal(readFileSync(join(ctx.root, 'posts', made.folder, 'evil-name.jpg'), 'utf8'), 'jpegbytes');
+});
+
+test('bad input is a plain problem, not a silent fix', async () => {
+  const ctx = context();
+  await assert.rejects(createDraft(ctx, { title: 'x', channels: [{ channel: 'nope', body: 'x' }] }), McpProblem);
+  await assert.rejects(createDraft(ctx, { title: 'x', channels: [] }), McpProblem);
+  await assert.rejects(createDraft(ctx, { title: 'x', channels: [{ channel: 'pop-linkedin', body: 'x' }], date: 'tomorrow' }), /date/);
+  await assert.rejects(createDraft(ctx, { title: 'x', channels: [{ channel: 'pop-linkedin', body: 'x' }], media: [{ filename: 'a.jpg', content_base64: '' }] }), /empty/);
+});
+
+test('a draft can be updated, a changed post cannot be overwritten blindly, a planned one is refused', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Edit', channels: [{ channel: 'pop-linkedin', body: 'one' }] });
+  const path = made.variants[0]!.path.replace(/\.md$/, '');
+  const stale = made.variants[0]!.revision;
+  const next = await updateDraft(ctx, { path, body: 'two', revision: stale });
+  assert.match(next.variants[0]!.file, /two/);
+  await assert.rejects(updateDraft(ctx, { path, body: 'three', revision: stale }), /changed since/);
+  const file = join(ctx.root, 'posts', made.folder, 'pop-linkedin.md');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('---\n', '---\nstatus: planned\n'));
+  await assert.rejects(updateDraft(ctx, { path, body: 'four' }), /only a draft/);
+});
+
+test('an added variant gets its own body and no replies from another variant', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Thread', channels: [{ channel: 'pop-linkedin', body: 'Post\n\n---\n\nReply text' }] });
+  const added = await addVariantTo(ctx, { path: made.folder, channel: 'pop-instagram', body: 'Insta text' });
+  assert.match(added.variants[0]!.file, /Insta text/);
+  assert.doesNotMatch(added.variants[0]!.file, /Reply text/);
+  assert.equal((await getPost(ctx, { path: made.folder })).variants.length, 2);
+  await assert.rejects(addVariantTo(ctx, { path: made.folder, channel: 'pop-instagram', body: 'again' }), /already/);
+});
+
+test('a path cannot leave the posts folder', async () => {
+  const ctx = context();
+  await assert.rejects(getPost(ctx, { path: '../secrets' }), McpProblem);
+  await assert.rejects(getPost(ctx, { path: 'a/b/c' }), McpProblem);
+});
+
+test('tokens are stored hashed, found by their bearer value, and can be revoked', () => {
+  const now = new Date('2026-12-10T09:00:00Z');
+  const { list, token } = addToken([], 'Claude', 'jeroen', now);
+  assert.doesNotMatch(JSON.stringify(list), new RegExp(token));
+  assert.equal(findToken(list, `Bearer ${token}`)?.user, 'jeroen');
+  assert.equal(findToken(list, `Bearer ${token}x`), null);
+  assert.equal(findToken(list, null), null);
+  assert.throws(() => addToken(list, 'Claude', 'jeroen', now), /already/);
+  assert.deepEqual(removeToken(list, list[0]!.id), []);
+  assert.deepEqual(parseTokens(JSON.stringify(list)), list);
+  assert.deepEqual(parseTokens('nonsense'), []);
+});
+
+test('the rate limit lets sixty calls through a minute and then says no', () => {
+  const hits = new Map<string, number[]>();
+  for (let call = 0; call < 60; call++) assert.equal(limited(hits, 't', 1000 + call), false);
+  assert.equal(limited(hits, 't', 2000), true);
+  assert.equal(limited(hits, 't', 62_000), false);
+});
+
+test('a post that cannot be read is reported next to the list instead of vanishing', async () => {
+  const ctx = context();
+  await createDraft(ctx, { title: 'Mention', channels: [{ channel: 'pop-linkedin', body: 'Hi [[Nobody]]' }, { channel: 'pop-instagram', body: 'Hi' }] });
+  const listed = await listPosts(ctx, {});
+  assert.equal(listed.posts.length, 1);
+  assert.match(listed.unreadable.join(), /Nobody/);
+});

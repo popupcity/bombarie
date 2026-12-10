@@ -1,0 +1,111 @@
+import { existsSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
+import { z } from 'zod';
+import { McpProblem, addVariantTo, createDraft, getPost, listChannels, listPosts, updateDraft } from '../../src/mcp.ts';
+import type { McpContext, RequestLog } from '../../src/mcp.ts';
+import { findToken, limited, parseTokens } from '../../src/mcp-tokens.ts';
+import type { McpToken } from '../../src/mcp-tokens.ts';
+import { appsPath, readSetting, writeSetting } from '../../src/secrets.ts';
+import { roleOf } from '../../src/users.ts';
+import { users } from './auth.ts';
+import { content, root, states } from './data.ts';
+
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
+const hits = new Map<string, number[]>();
+
+export const mcpEnabled = async (): Promise<boolean> => (await readSetting(appsPath(), 'mcpEnabled')) === '1';
+export const setMcpEnabled = (on: boolean): Promise<void> => writeSetting(appsPath(), 'mcpEnabled', on ? '1' : null);
+export const mcpTokens = async (): Promise<McpToken[]> => parseTokens(await readSetting(appsPath(), 'mcpTokens'));
+export const saveMcpTokens = (list: McpToken[]): Promise<void> => writeSetting(appsPath(), 'mcpTokens', list.length > 0 ? JSON.stringify(list) : null);
+
+const requestsPath = (): string => join(dirname(appsPath()), 'mcp-requests.json');
+
+async function readRequests(): Promise<Record<string, { folder: string; at: number }>> {
+  if (!existsSync(requestsPath())) return {};
+  try {
+    return JSON.parse(await readFile(requestsPath(), 'utf8'));
+  } catch {
+    return {};
+  }
+}
+
+const requests: RequestLog = {
+  async get(id) {
+    return (await readRequests())[id]?.folder;
+  },
+  async set(id, folder) {
+    const now = Date.now();
+    const kept = Object.fromEntries(Object.entries(await readRequests()).filter(([, entry]) => now - entry.at < KEEP_MS));
+    await writeFile(requestsPath(), `${JSON.stringify({ ...kept, [id]: { folder, at: now } }, null, 2)}\n`);
+  }
+};
+
+const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
+
+function serverFor(token: McpToken): McpServer {
+  const ctx: McpContext = { root, store: content, states, user: token.user, requests };
+  const run = (tool: string, summary: string, work: () => Promise<unknown> | unknown) => async () => {
+    try {
+      const result = await work();
+      console.log(`mcp ${token.name} ${tool} ${summary}`);
+      return text(result);
+    } catch (err) {
+      const message = err instanceof McpProblem ? err.message : 'something went wrong';
+      if (!(err instanceof McpProblem)) console.error(`mcp ${token.name} ${tool}`, err);
+      return { isError: true, content: [{ type: 'text' as const, text: message }] };
+    }
+  };
+  const server = new McpServer({ name: 'bombarie', version: '1.0.0' });
+  const draftChannel = z.object({ channel: z.string().describe('A channel name from list_channels'), body: z.string().describe('Plain text. [[Name]] is the only link form; no markdown.'), manual: z.literal(true).optional().describe('Only remind, never post automatically') });
+  server.registerTool('list_channels', { description: 'Channels a draft can be made for, with typed variants such as stories.' }, run('list_channels', '', () => listChannels(ctx)));
+  server.registerTool(
+    'list_posts',
+    { description: 'Posts in a date range: path, channel, date, status, title.', inputSchema: { from: z.string().optional().describe('First day, 2026-12-01'), to: z.string().optional().describe('Last day, 2026-12-31') } },
+    (input) => run('list_posts', `${input.from ?? ''}..${input.to ?? ''}`, () => listPosts(ctx, input))()
+  );
+  server.registerTool(
+    'get_post',
+    { description: 'One post folder, or one channel file as folder/channel: the file as written, its status and its revision.', inputSchema: { path: z.string() } },
+    (input) => run('get_post', input.path, () => getPost(ctx, input))()
+  );
+  server.registerTool(
+    'create_draft',
+    {
+      description: 'Create a draft post: one file per channel, each with its own body. It is never planned; a person plans it in Bombarie.',
+      inputSchema: {
+        title: z.string(),
+        channels: z.array(draftChannel).min(1).max(8),
+        date: z.string().optional().describe('A placeholder day while drafting, 2026-12-24'),
+        media: z.array(z.object({ filename: z.string(), content_base64: z.string() })).max(10).optional(),
+        client_request_id: z.string().optional().describe('Repeat the same id to get the same post back instead of a second one')
+      }
+    },
+    (input) => run('create_draft', input.title, () => createDraft(ctx, input))()
+  );
+  server.registerTool(
+    'update_draft',
+    { description: 'Replace the body of one channel file of a draft. Refuses planned or posted posts.', inputSchema: { path: z.string().describe('folder/channel'), body: z.string(), revision: z.string().optional().describe('The revision you read; refused if the post changed since'), manual: z.literal(true).optional() } },
+    (input) => run('update_draft', input.path, () => updateDraft(ctx, input))()
+  );
+  server.registerTool(
+    'add_variant',
+    { description: 'Add a channel file to an existing draft post. Replies of other variants are not copied.', inputSchema: { path: z.string().describe('The post folder'), channel: z.string(), body: z.string(), manual: z.literal(true).optional() } },
+    (input) => run('add_variant', `${input.path} ${input.channel}`, () => addVariantTo(ctx, input))()
+  );
+  return server;
+}
+
+export async function handleMcp(request: Request): Promise<Response> {
+  if (!(await mcpEnabled())) return new Response('Not found', { status: 404 });
+  const token = findToken(await mcpTokens(), request.headers.get('authorization'));
+  if (!token || !roleOf(await users(), token.user)) return new Response('Unauthorized', { status: 401, headers: { 'www-authenticate': 'Bearer' } });
+  if (limited(hits, token.id, Date.now())) return new Response('Too many requests', { status: 429, headers: { 'retry-after': '60' } });
+  if (request.method !== 'POST') return new Response('Method not allowed', { status: 405, headers: { allow: 'POST' } });
+  const server = serverFor(token);
+  const transport = new WebStandardStreamableHTTPServerTransport({ enableJsonResponse: true });
+  await server.connect(transport);
+  return transport.handleRequest(request);
+}

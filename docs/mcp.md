@@ -1,6 +1,6 @@
-# MCP server (spec, not built)
+# MCP server (spec; round 1 built)
 
-Status: proposal, 2026-12-10. Nothing here is implemented.
+Status, 2026-12-10: round 1 is built: the `draft` scope only (`list_channels`, `list_posts`, `get_post`, `create_draft`, `update_draft`, `add_variant`). `schedule_post`, `unschedule_post` and the `schedule` scope are not built. Differences from this spec: tokens are made by admins in Settings (the page is admin-only) and act as that admin; the tools return `problems` (the same errors and warnings the editor shows) instead of refusing a draft over them; the server is stateless JSON over POST, so GET answers 405; `list_posts` also returns `unreadable`, the posts the editor lists as errors (for example an unknown `[[Name]]`), because those are not in the list.
 
 ## Why
 

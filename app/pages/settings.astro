@@ -28,6 +28,8 @@ import CopyField from '../components/CopyField.astro';
 import { passkeys, secret, users } from '../lib/auth.ts';
 import { root } from '../lib/data.ts';
 import { setOutcome, takeOutcome } from '../lib/connect.ts';
+import { mcpEnabled, mcpTokens, saveMcpTokens, setMcpEnabled } from '../lib/mcp.ts';
+import { addToken, removeToken } from '../../src/mcp-tokens.ts';
 
 const actor = Astro.locals.user ?? '';
 if (Astro.locals.role !== 'admin') return Astro.redirect('/');
@@ -35,12 +37,23 @@ if (Astro.locals.role !== 'admin') return Astro.redirect('/');
 let error = '';
 let inviteLink = '';
 let inviteFor = '';
+let newToken = '';
+let newTokenName = '';
 if (Astro.request.method === 'POST') {
   const form = await Astro.request.formData();
   try {
     if (form.get('part') === 'zone') {
       await writeZone(root, String(form.get('timezone') ?? ''));
       setOutcome({ name: 'settings', ok: true, message: 'Saved.' });
+    } else if (form.get('part') === 'mcp') {
+      const action = String(form.get('action') ?? '');
+      if (action === 'on' || action === 'off') await setMcpEnabled(action === 'on');
+      else if (action === 'add') {
+        const made = addToken(await mcpTokens(), String(form.get('name') ?? ''), actor, new Date());
+        await saveMcpTokens(made.list);
+        newToken = made.token;
+        newTokenName = String(form.get('name') ?? '').trim();
+      } else if (action === 'remove') await saveMcpTokens(removeToken(await mcpTokens(), String(form.get('id') ?? '')));
     } else if (form.get('part') === 'telegram') {
       const token = String(form.get('token') ?? '').trim();
       const chat = String(form.get('chat') ?? '').trim();
@@ -57,7 +70,7 @@ if (Astro.request.method === 'POST') {
         inviteFor = typed;
       } else await writeUsers(appsPath(), change(await users(), actor, typed, role));
     }
-    if (!inviteLink) return Astro.redirect('/settings', 303);
+    if (!inviteLink && !newToken) return Astro.redirect('/settings', 303);
   } catch (err) {
     error = sentence(err instanceof Error ? err.message : String(err));
   }
@@ -68,6 +81,8 @@ const owned = await passkeys();
 const list = Object.entries(await users()).sort(([a], [b]) => a.localeCompare(b));
 const token = (await readSetting(appsPath(), 'telegramToken')) ?? '';
 const chat = (await readSetting(appsPath(), 'telegramChat')) ?? '';
+const agentsOn = await mcpEnabled();
+const agentTokens = await mcpTokens();
 const cap = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 const tone: Record<string, string> = { admin: 'ok', member: 'ink' };
 const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['member', 'Can sign in and work.']];
@@ -122,6 +137,58 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
           </DialogShell>
         )
       }
+      {
+        newToken && (
+          <DialogShell id="mcp-token">
+            <div class="flex flex-col gap-4" data-invite-open>
+              <Heading variant="card" as="h2" id="mcp-token-title">Token for {newTokenName}</Heading>
+              <CopyField id="mcp-token-value" label="Token" value={newToken} />
+              <Text variant="small" class="text-ink-soft">Shown once.</Text>
+              <div class="flex justify-end">
+                <form method="dialog"><Button type="submit" autofocus>Done</Button></form>
+              </div>
+            </div>
+          </DialogShell>
+        )
+      }
+      <Section title="Agents">
+        <div class="grid gap-4 md:gap-8 lg:grid-cols-3">
+          <div class="flex flex-col gap-4 lg:col-span-2">
+            <Card class="flex items-center gap-4">
+              <Text class="min-w-0 flex-1">{agentsOn ? 'On' : 'Off'}</Text>
+              <form method="post">
+                <input type="hidden" name="part" value="mcp" />
+                <Button type="submit" name="action" value={agentsOn ? 'off' : 'on'} variant="outline">{agentsOn ? 'Turn off' : 'Turn on'}</Button>
+              </form>
+            </Card>
+            {
+              agentsOn && (
+                <>
+                  <CopyField id="mcp-address" label="Address" value={`${Astro.url.origin}/mcp`} />
+                  <ul class="flex flex-col gap-4">
+                    {agentTokens.map((item) => (
+                      <Card as="li" class="flex items-center gap-4">
+                        <Text class="min-w-0 flex-1 truncate">{item.name}</Text>
+                        <Text variant="fine" class="text-ink-soft">{item.user}</Text>
+                        <form method="post">
+                          <input type="hidden" name="part" value="mcp" />
+                          <input type="hidden" name="id" value={item.id} />
+                          <TrashButton type="submit" name="action" value="remove" label={`Revoke ${item.name}`} title="Revoke" />
+                        </form>
+                      </Card>
+                    ))}
+                  </ul>
+                  <Card as="form" method="post" class="flex items-center gap-3">
+                    <input type="hidden" name="part" value="mcp" />
+                    <Input id="token-name" name="name" label="Token name" placeholder="Token name" required autocomplete="off" />
+                    <Button type="submit" name="action" value="add">Add token</Button>
+                  </Card>
+                </>
+              )
+            }
+          </div>
+        </div>
+      </Section>
       <Section title="Time zone">
         <div class="grid gap-4 md:gap-8 lg:grid-cols-3">
           <div class="lg:col-span-2">
@@ -166,8 +233,10 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
       import { SWAPPED } from '../lib/ui.ts';
 
       const showInvite = () => {
-        const invite = document.getElementById('invite') as HTMLDialogElement | null;
-        if (invite && !invite.open && invite.querySelector('[data-invite-open]')) invite.showModal();
+        for (const id of ['invite', 'mcp-token']) {
+          const dialog = document.getElementById(id) as HTMLDialogElement | null;
+          if (dialog && !dialog.open && dialog.querySelector('[data-invite-open]')) dialog.showModal();
+        }
       };
       showInvite();
       document.addEventListener(SWAPPED, showInvite);
