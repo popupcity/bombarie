@@ -8,12 +8,13 @@ Bombarie's content is plain files, so an agent with shell or file access
 already has an API: write a folder under `data/posts/`. That covers local
 agents. It does not cover hosted agents, which cannot reach the server's
 filesystem. An MCP endpoint inside Bombarie gives those agents the same
-capabilities without SSH, and works for every MCP client instead of one
-vendor's connector format.
+capabilities without SSH, in a format clients share instead of one vendor's
+connector format.
 
-Cheaper first step, independent of this spec: an `AGENTS.md` in this repo
-documenting the folder convention, frontmatter and draft rule, so file-based
-agents need no reverse engineering.
+Cheaper first step, independent of this spec: an `AGENTS.md` in the content
+folder (`data/`, which can be its own git repo) documenting the folder
+convention, frontmatter and draft rule, so file-based agents need no reverse
+engineering. The repo's own `AGENTS.md` is for product developers, not this.
 
 ## Shape
 
@@ -27,7 +28,10 @@ agents need no reverse engineering.
 ## Auth
 
 - One bearer token per user, created and revoked in Settings, shown once.
-  Stored hashed in `config/`, never in `data/`.
+  Stored hashed in `config/`, never in `data/`. Static bearer tokens are
+  accepted by claude.ai custom connectors today; other hosted clients may
+  require OAuth. Verify against the clients that matter before building,
+  and treat OAuth as a possible second step, not a v1 requirement.
 - A token acts as its user: posts it creates carry `by: <user>`, and it can
   only reach channels that user can reach in the UI.
 - Two scopes: `draft` (read + create/edit drafts) and `schedule` (also plan
@@ -42,21 +46,32 @@ agents need no reverse engineering.
 | `list_channels` | draft | Channels with id, platform, username |
 | `list_posts` | draft | Posts in a date range: path, channel, date, status, title |
 | `get_post` | draft | One post file: frontmatter, body, media list, state |
-| `create_draft` | draft | New post folder + channel file + media, no `status` |
+| `create_draft` | draft | New post folder + one file per channel + media, no `status` |
+| `add_variant` | draft | Add a channel file to an existing draft post |
 | `update_draft` | draft | Replace body/frontmatter of a draft; refuses planned or posted |
 | `schedule_post` | schedule | Set `date` + `status: planned` on a draft |
 | `unschedule_post` | schedule | Remove `status`, back to draft |
 
 No delete tool in v1. No tool touches `config/`, tokens or channel setup.
 
-`create_draft` input: `channel`, `title`, `body` (markdown, media referenced
-as `![](01.jpg)`), optional `date` (a placeholder while drafting), `media`:
-up to 10 files as `{ filename, content_base64 }`, 25 MB total. Base64 only;
-the server never fetches URLs an agent supplies. Output: post path and the
-file as written, so the agent can show the user exactly what exists.
+`create_draft` input: `channels` (a list; one variant file per channel, each
+with its own `body`), `title`, optional `date` (a placeholder while
+drafting), `media`: up to 10 files as `{ filename, content_base64 }`, 25 MB
+total. Base64 only; the server never fetches URLs an agent supplies. Output:
+post path and the files as written, so the agent can show the user exactly
+what exists. `add_variant` takes a post path, one channel and a body; like
+the UI, it does not copy replies from another variant.
+
+Bodies are plain text, not markdown: `**` and `![[` are refused, and
+`[[Name]]` is the only link form. Media are referenced as `![](01.jpg)`
+lines under the text they belong to. Replies after a `---` separator are
+part of the body and agents may write them; `update_draft` replaces the
+whole body, replies included. `manual: true` and typed variants
+(story, note) are settable per variant, same as in the UI.
 
 Idempotency: `create_draft` takes a `client_request_id`; a repeat with the
-same id returns the existing post instead of a second folder.
+same id returns the existing post instead of a second folder. Seen ids live
+in `config/mcp-requests.json`, pruned after 30 days. Still no database.
 
 ## Rules the server enforces
 
