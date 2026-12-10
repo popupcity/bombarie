@@ -28,10 +28,11 @@ engineering. The repo's own `AGENTS.md` is for product developers, not this.
 ## Auth
 
 - One bearer token per user, created and revoked in Settings, shown once.
-  Stored hashed in `config/`, never in `data/`. Static bearer tokens are
-  accepted by claude.ai custom connectors today; other hosted clients may
-  require OAuth. Verify against the clients that matter before building,
-  and treat OAuth as a possible second step, not a v1 requirement.
+  Stored hashed in `config/`, never in `data/`. Assumption, not verified:
+  a static bearer token is enough for claude.ai custom connectors, and other
+  hosted clients may require OAuth. Verify against the clients that matter
+  before building, and treat OAuth as a possible second step, not a v1
+  requirement.
 - A token acts as its user: posts it creates carry `by: <user>`, and it can
   only reach channels that user can reach in the UI.
 - Two scopes: `draft` (read + create/edit drafts) and `schedule` (also plan
@@ -54,8 +55,8 @@ engineering. The repo's own `AGENTS.md` is for product developers, not this.
 
 No delete tool in v1. No tool touches `config/`, tokens or channel setup.
 
-`create_draft` input: `channels` (a list; one variant file per channel, each
-with its own `body`), `title`, optional `date` (a placeholder while
+`create_draft` input: `channels` (a list of `{ channel, body }`, one variant
+file per entry, for example `[{ "channel": "pop-linkedin", "body": "..." }]`), `title`, optional `date` (a placeholder while
 drafting), `media`: up to 10 files as `{ filename, content_base64 }`, 25 MB
 total. Base64 only; the server never fetches URLs an agent supplies. Output:
 post path and the files as written, so the agent can show the user exactly
@@ -66,8 +67,10 @@ Bodies are plain text, not markdown: `**` and `![[` are refused, and
 `[[Name]]` is the only link form. Media are referenced as `![](01.jpg)`
 lines under the text they belong to. Replies after a `---` separator are
 part of the body and agents may write them; `update_draft` replaces the
-whole body, replies included. `manual: true` and typed variants
-(story, note) are settable per variant, same as in the UI.
+whole body, replies included. Typed variants (story, note) are settable per
+variant, same as in the UI. `manual: true` may be set with the `draft` scope
+(it only means a reminder, never an automatic post) but removing it, which
+turns a reminder into an automatic post, needs the `schedule` scope.
 
 Idempotency: `create_draft` takes a `client_request_id`; a repeat with the
 same id returns the existing post instead of a second folder. Seen ids live
