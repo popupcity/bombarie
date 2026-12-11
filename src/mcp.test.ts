@@ -168,10 +168,10 @@ test('media go where the body puts them: a picture of the post and a picture of 
   assert.deepEqual(post.replyLinks, ['https://example.com/x']);
 });
 
-test('the platform rules still speak: a LinkedIn reply with a picture comes back as a problem', async () => {
+test('the platform rules still speak: a personal LinkedIn reply with a picture comes back as a problem', async () => {
   const ctx = context();
   const made = await createDraft(ctx, { title: 'No', channels: [{ channel: 'pop-linkedin', body: 'Post\n\n---\n\nReply\n\n![](r.jpg)' }], media: [{ filename: 'r.jpg', content_base64: JPEG }] });
-  assert.match(made.variants[0]!.problems.join(), /LinkedIn reply cannot take images/);
+  assert.match(made.variants[0]!.problems.join(), /only a LinkedIn page can post one/);
 });
 
 test('a picture the body names but nobody uploaded is a problem, and update_draft can upload it', async () => {

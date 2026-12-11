@@ -233,7 +233,7 @@ export const deleteFromPlatform = (folder: string, base: string): Promise<Done> 
 export const postRepliesNow = (folder: string, base: string): Promise<Done> =>
   onPost(folder, base, async (post, id) => {
     const deps = localDeps(root, new Date());
-    const result = await postReplies(id, post.channel, post.replies ?? [], { ...deps, fetch }, post.replyTags, post.replyBy, { images: post.replyImages, links: post.replyLinks, publicImage: deps.context(post).publicImage, publicVideo: deps.context(post).publicVideo });
+    const result = await postReplies(id, post.channel, post.replies ?? [], { ...deps, fetch }, post.replyTags, post.replyBy, { images: post.replyImages, links: post.replyLinks, publicImage: deps.context(post).publicImage, publicVideo: deps.context(post).publicVideo, readMedia: deps.context(post).readMedia });
     if (result.warning) throw new Error(result.warning);
     return result.sent === 0 ? 'Nothing new to post.' : result.sent === 1 ? 'Reply posted.' : `${result.sent} replies posted.`;
   });

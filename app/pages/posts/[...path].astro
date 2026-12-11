@@ -141,6 +141,7 @@ const authors =
 const pickable = authors.filter((author) => author.usable || author.key === variant.channel).sort((a, b) => Number(b.key === variant.channel) - Number(a.key === variant.channel));
 const commenters = authors.length > 0 ? authors : [{ key: variant.channel, name: variant.label, avatar: variant.avatar, usable: true }];
 const choosing = pickable.length > 1;
+const pageReplies = variant.platform === 'linkedin' && known[variant.channel]?.kind === 'organization';
 const planned = fields.ok && fields.status === 'planned';
 const statusBy = recorded
   ? byWhom(recorded.status === 'posted' || recorded.status === 'posting' ? recorded.by : undefined, 'Posted')
@@ -307,11 +308,11 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                         <LinkBand id="reply-link-input" reply />
                       </template>
                     )}
-                    {variant.platform === 'threads' && (
+                    {(variant.platform === 'threads' || pageReplies) && (
                       <template id="reply-media">
                         <div data-box-media class={BOX_MEDIA}>
                           <ul data-list class="contents" />
-                          <Dropzone id="reply-dropzone" inputId="reply-input" accept={`${IMAGES},video/mp4`} title="Add media" />
+                          <Dropzone id="reply-dropzone" inputId="reply-input" accept={variant.platform === 'threads' ? `${IMAGES},video/mp4` : 'image/jpeg,image/png,image/gif'} title="Add media" />
                         </div>
                       </template>
                     )}
