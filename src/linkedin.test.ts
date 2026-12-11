@@ -301,26 +301,8 @@ test('a comment is never posted under the author when the chosen account cannot 
   assert.equal(calls.filter((call) => call.url.includes('/socialActions/')).length, 0);
 });
 
-test('a page reply with a picture uploads it for the page and sends it as the image of the comment', async () => {
-  const route = (url: string, _init: RequestInit, n: number) => {
-    if (url.includes('/rest/images?action=initializeUpload')) return Response.json({ value: { uploadUrl: `https://upload.example/${n}`, image: 'urn:li:image:1' } });
-    if (url.startsWith('https://upload.example/')) return new Response(null, { status: 201 });
-    return url.includes('/socialActions/') ? created('urn:li:comment:1') : created('urn:li:share:7');
-  };
-  const { calls, context } = setup(route);
-  await linkedin.send(post({ replies: ['See this.'], replyImages: [['a.jpg']] }), org, credentials, context);
-  const init = calls.find((call) => call.url.includes('/rest/images?action=initializeUpload'));
-  assert.equal((bodyOf(init) as { initializeUploadRequest: { owner: string } }).initializeUploadRequest.owner, 'urn:li:organization:716321');
-  const sent = calls.find((call) => call.url.includes('/rest/socialActions/'));
-  assert.deepEqual(bodyOf(sent).content, [{ entities: [{ image: 'urn:li:image:1' }] }]);
-  assert.deepEqual(bodyOf(sent).message, { text: 'See this.' });
-  assert.equal(bodyOf(sent).actor, 'urn:li:organization:716321');
-});
-
-test('only a page that replies as itself can put a picture in a reply, one picture of a kind LinkedIn takes', () => {
-  assert.deepEqual(linkedin.validate(post({ replies: ['x'], replyImages: [['a.jpg']] }), org), []);
-  assert.ok(linkedin.validate(post({ replies: ['x'], replyImages: [['a.jpg']] }), person).some((issue) => issue.includes('only a LinkedIn page')));
-  assert.ok(linkedin.validate(post({ replies: ['x'], replyImages: [['a.jpg']], replyBy: ['jeroen-linkedin'] }), org).some((issue) => issue.includes('only a LinkedIn page')));
-  assert.ok(linkedin.validate(post({ replies: ['x'], replyImages: [['a.jpg', 'b.jpg']] }), org).some((issue) => issue.includes('one picture')));
-  assert.ok(linkedin.validate(post({ replies: ['x'], replyImages: [['a.webp']] }), org).some((issue) => issue.includes('JPEG, PNG or GIF')));
+test('a reply cannot hold a picture: LinkedIn refuses it for every app below Standard Tier', () => {
+  assert.ok(linkedin.validate(post({ replies: ['x'], replyImages: [['a.jpg']] }), org).some((issue) => issue.includes('allows none')));
+  assert.ok(linkedin.validate(post({ replies: ['x'], replyImages: [['a.jpg']] }), person).some((issue) => issue.includes('allows none')));
+  assert.deepEqual(linkedin.validate(post({ replies: ['x'], replyImages: [[]] }), org), []);
 });

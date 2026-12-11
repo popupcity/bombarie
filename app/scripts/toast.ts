@@ -42,7 +42,7 @@ export function toast(text: string, tone: Tone = 'ok'): void {
       class: 'pointer-events-auto flex w-full max-w-lg items-center gap-3 rounded-xl bg-[color-mix(in_srgb,var(--tone)_22%,var(--surface))] py-2 pr-2 pl-4 text-sm text-(--tone-text) shadow-float ring-1 ring-(--tone-text)/40 ring-inset transition starting:-translate-y-1 starting:scale-98 starting:opacity-0'
     },
     glyph,
-    h('span', { class: 'min-w-0 flex-1' }, text),
+    h('span', { class: 'min-w-0 flex-1 wrap-anywhere' }, text),
     close
   );
   host().append(item);
