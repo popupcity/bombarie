@@ -101,3 +101,18 @@ in `config/mcp-requests.json`, pruned after 30 days. Still no database.
   user first? The protocol cannot know; the scope split is the guardrail.
 - Media limits per platform (Instagram carousel caps, video size) belong in
   core validation, shared with the UI, not in the MCP layer.
+
+## Agent convention: one story, one post folder
+
+A story that goes out on several channels is one post folder with one
+variant per channel, not one folder per channel. Agents must check
+`list_posts` for an existing folder for the story before calling
+`create_draft`. For another channel, or the same story on another date,
+use `add_variant` on the existing folder, then `update_draft` to set that
+variant's own date and time. Variants can carry different dates; the
+folder name follows the earliest one.
+
+This rule also belongs in the `create_draft` tool description, because
+that is where an agent decides. Documentation alone is not enough: an
+agent that knows `add_variant` exists can still create a second folder
+if nothing at the decision point says not to.
