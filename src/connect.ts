@@ -10,13 +10,20 @@ import { PLATFORM_LABEL } from './types.ts';
 import type { Channel, Credentials, Platform } from './types.ts';
 
 const LINKEDIN_SCOPES = ['openid', 'profile', 'w_member_social'];
+const LINKEDIN_PAGE_SCOPES = ['r_organization_social', 'w_organization_social', 'rw_organization_admin'];
+const LINKEDIN_VERSION = '202609';
 
-export function authorizeUrl(clientId: string, redirectUri: string, state: string): string {
+export type AppKey = 'linkedin' | 'linkedin-pages' | 'instagram' | 'facebook' | 'threads';
+
+export const appKeyOf = (channel: { platform: Platform; kind?: 'person' | 'organization' | undefined }): AppKey =>
+  channel.platform === 'linkedin' ? (channel.kind === 'organization' ? 'linkedin-pages' : 'linkedin') : channel.platform === 'instagram' ? 'instagram' : channel.platform === 'facebook' ? 'facebook' : 'threads';
+
+export function authorizeUrl(clientId: string, redirectUri: string, state: string, pages = false): string {
   const params = new URLSearchParams({
     response_type: 'code',
     client_id: clientId,
     redirect_uri: redirectUri,
-    scope: LINKEDIN_SCOPES.join(' '),
+    scope: (pages ? LINKEDIN_PAGE_SCOPES : LINKEDIN_SCOPES).join(' '),
     state
   });
   return `https://www.linkedin.com/oauth/v2/authorization?${params}`;
@@ -66,7 +73,6 @@ export function connectProblem(channel: Channel | undefined): string | null {
   if (!channel) return 'unknown channel';
   if (channel.platform === 'instagram' || channel.platform === 'facebook' || channel.platform === 'threads' || channel.platform === 'bluesky') return null;
   if (channel.platform !== 'linkedin') return 'only LinkedIn, Instagram, Facebook, Threads and Bluesky can be connected so far';
-  if (channel.kind === 'organization') return 'posting as an organization needs the Community Management API, connect a person channel';
   return null;
 }
 
@@ -111,6 +117,43 @@ export async function finishLinkedin(args: {
     ...(credentials.expiresAt && { expiresAt: credentials.expiresAt }),
     avatar
   };
+}
+
+export async function administeredPages(accessToken: string, fetchImpl: typeof fetch = fetch): Promise<string[]> {
+  const res = await fetchImpl('https://api.linkedin.com/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED', {
+    headers: { Authorization: `Bearer ${accessToken}`, 'LinkedIn-Version': LINKEDIN_VERSION, 'X-Restli-Protocol-Version': '2.0.0' }
+  });
+  if (!res.ok) throw new Error(`LinkedIn page list failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+  const data = (await res.json()) as { elements?: { organization?: string }[] };
+  return (data.elements ?? []).flatMap((element) => (element.organization?.startsWith('urn:li:organization:') ? [element.organization] : []));
+}
+
+export async function finishLinkedinPage(args: {
+  root: string;
+  name: string;
+  channel: Channel;
+  clientId: string;
+  clientSecret: string;
+  code: string;
+  redirectUri: string;
+  tokens: string;
+  now: Date;
+  fetchImpl?: typeof fetch;
+}): Promise<{ urn: string; expiresAt?: Date }> {
+  const credentials = await exchangeCode(
+    { clientId: args.clientId, clientSecret: args.clientSecret, code: args.code, redirectUri: args.redirectUri, now: args.now },
+    args.fetchImpl
+  );
+  const pages = await administeredPages(credentials.accessToken, args.fetchImpl);
+  if (args.channel.urn) {
+    if (!pages.includes(args.channel.urn)) throw new Error(`you do not administer ${args.channel.urn} on LinkedIn`);
+  } else if (pages.length !== 1) {
+    throw new Error(pages.length === 0 ? 'you administer no LinkedIn pages' : 'you administer several LinkedIn pages; set the organization ID of this channel first');
+  }
+  const urn = args.channel.urn ?? pages[0]!;
+  await writeToken(args.tokens, args.name, credentials);
+  if (args.channel.urn !== urn) await setChannelField(args.root, args.name, 'urn', urn);
+  return { urn, ...(credentials.expiresAt && { expiresAt: credentials.expiresAt }) };
 }
 
 const GRAPH = 'https://graph.facebook.com/v23.0';
@@ -242,7 +285,6 @@ export function sendProblem(channel: Channel, credentials: Credentials | undefin
   if (channel.platform === 'x') return 'posting to X is not built in, so you post by hand and get a reminder';
   if (channel.platform === 'website') return 'a website is not posted to from here; its articles and visits are only shown';
   if (!(channel.platform in providers)) return `automatic posting to ${PLATFORM_LABEL[channel.platform]} is not built yet`;
-  if (channel.platform === 'linkedin' && channel.kind === 'organization') return 'posting as a company page is not supported yet';
   if (!credentials) return 'manual until you connect it; use Connect on the Channels page';
   if (credentials.expiresAt && credentials.expiresAt <= now) return `the token expired on ${credentials.expiresAt.toISOString().slice(0, 10)}`;
   return null;

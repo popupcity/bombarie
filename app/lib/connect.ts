@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { appsPath, credentialsFrom, readApp, removeToken, tokensPath, writeApp, writeSetting } from '../../src/secrets.ts';
 import { finishThreads, threadsAuthorizeUrl } from '../../src/threads.ts';
-import { authorizeUrl, connectProblem, finishFacebook, finishInstagram, finishLinkedin, metaAuthorizeUrl, refreshLinkedinAvatar } from '../../src/connect.ts';
+import { appKeyOf, authorizeUrl, connectProblem, finishFacebook, finishInstagram, finishLinkedin, finishLinkedinPage, metaAuthorizeUrl, refreshLinkedinAvatar } from '../../src/connect.ts';
 import type { Credentials, Platform } from '../../src/types.ts';
 import { loadChannels } from '../../src/channels.ts';
 
@@ -45,28 +45,29 @@ export function takeOutcome(): Outcome | null {
   return found;
 }
 
-export const appKey = (platform: Platform): 'instagram' | 'facebook' | 'threads' | 'linkedin' => (platform === 'instagram' ? 'instagram' : platform === 'facebook' ? 'facebook' : platform === 'threads' ? 'threads' : 'linkedin');
+export const appKey = appKeyOf;
 
-export const appSaved = async (platform: Platform = 'linkedin'): Promise<string | null> => (await readApp(appsPath(), appKey(platform)))?.clientId ?? null;
+export const appSaved = async (target: { platform: Platform; kind?: 'person' | 'organization' | undefined } = { platform: 'linkedin' }): Promise<string | null> => (await readApp(appsPath(), appKey(target)))?.clientId ?? null;
 
-export async function saveApp(platform: Platform, fields: { clientId: string; clientSecret: string; configId: string }, origin: string): Promise<void> {
+export async function saveApp(target: { platform: Platform; kind?: 'person' | 'organization' | undefined }, fields: { clientId: string; clientSecret: string; configId: string }, origin: string): Promise<void> {
+  const platform = target.platform;
   const meta = platform === 'instagram' || platform === 'facebook';
   if ((platform === 'instagram' || platform === 'threads') && origin.startsWith('https://')) await writeSetting(appsPath(), 'publicUrl', origin);
   if (meta && fields.configId.trim() === '') throw new Error('fill in the configuration ID');
-  const kept = /^•+$/.test(fields.clientSecret) ? (await readApp(appsPath(), appKey(platform)))?.clientSecret : undefined;
-  await writeApp(appsPath(), appKey(platform), { clientId: fields.clientId, clientSecret: kept ?? fields.clientSecret, ...(meta && { configId: fields.configId }) });
+  const kept = /^•+$/.test(fields.clientSecret) ? (await readApp(appsPath(), appKey(target)))?.clientSecret : undefined;
+  await writeApp(appsPath(), appKey(target), { clientId: fields.clientId, clientSecret: kept ?? fields.clientSecret, ...(meta && { configId: fields.configId }) });
 }
 
 export async function startConnect(root: string, name: string, origin: string): Promise<string> {
   const channel = loadChannels(root)[name];
   const unfit = connectProblem(channel);
   if (unfit || !channel) throw new Error(unfit ?? 'unknown channel');
-  const app = await readApp(appsPath(), appKey(channel.platform));
+  const app = await readApp(appsPath(), appKey(channel));
   if (!app) throw new Error(`Fill in the ${channel.platform === 'instagram' ? 'Meta app ID, secret and configuration ID' : channel.platform === 'facebook' ? 'Meta app ID, secret and configuration ID' : channel.platform === 'threads' ? 'Threads app ID and secret' : 'LinkedIn client ID and secret'} first`);
   if ((channel.platform === 'instagram' || channel.platform === 'facebook') && !app.configId) throw new Error('Fill in the configuration ID first');
   pending = { state: randomBytes(16).toString('hex'), name, platform: channel.platform, redirectUri: callbackUrl(origin), expires: Date.now() + WAIT_MS };
   if (channel.platform === 'threads') return threadsAuthorizeUrl(app.clientId, pending.redirectUri, pending.state);
-  return channel.platform === 'instagram' || channel.platform === 'facebook' ? metaAuthorizeUrl(app.clientId, app.configId as string, pending.redirectUri, pending.state) : authorizeUrl(app.clientId, pending.redirectUri, pending.state);
+  return channel.platform === 'instagram' || channel.platform === 'facebook' ? metaAuthorizeUrl(app.clientId, app.configId as string, pending.redirectUri, pending.state) : authorizeUrl(app.clientId, pending.redirectUri, pending.state, channel.kind === 'organization');
 }
 
 export async function completeConnect(root: string, params: URLSearchParams, now = new Date()): Promise<string> {
@@ -85,7 +86,7 @@ export async function completeConnect(root: string, params: URLSearchParams, now
   }
   try {
     const channel = loadChannels(root)[name];
-    const app = await readApp(appsPath(), appKey(waiting.platform));
+    const app = channel ? await readApp(appsPath(), appKey(channel)) : null;
     if (!channel || !app) throw new Error('the channel or the app settings disappeared');
     const base = { root, name, channel, clientId: app.clientId, clientSecret: app.clientSecret, code, redirectUri: waiting.redirectUri, tokens: tokensPath(), now };
     if (waiting.platform === 'instagram') {
@@ -97,6 +98,9 @@ export async function completeConnect(root: string, params: URLSearchParams, now
     } else if (waiting.platform === 'facebook') {
       const done = await finishFacebook(base);
       outcome = { name, ok: true, message: `Connected to ${done.pageName}. ${done.expiresAt ? `The token lasts until ${done.expiresAt.toISOString().slice(0, 10)}.` : 'The token does not expire.'}` };
+    } else if (channel.kind === 'organization') {
+      const done = await finishLinkedinPage(base);
+      outcome = { name, ok: true, message: `Connected to the page.${done.expiresAt ? ` The token lasts until ${done.expiresAt.toISOString().slice(0, 10)}.` : ''}` };
     } else {
       const done = await finishLinkedin(base);
       outcome = { name, ok: true, message: `Connected${done.profileName ? ` as ${done.profileName}` : ''}.${done.expiresAt ? ` The token lasts until ${done.expiresAt.toISOString().slice(0, 10)}.` : ''}` };

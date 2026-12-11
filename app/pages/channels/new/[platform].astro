@@ -30,7 +30,7 @@ const bluesky = platform === 'bluesky';
 const connectable = platform === 'linkedin' || meta || threads;
 const hasFeed = platform === 'substack' || platform === 'website';
 const website = platform === 'website';
-const savedApp = connectable ? await appSaved(platform).catch(() => null) : null;
+const savedApp = connectable ? await appSaved({ platform }).catch(() => null) : null;
 
 let error = '';
 let values = { name: '', username: '', feed: '', umami: '', umamiKey: '', clientId: '', clientSecret: '', configId: '', blueskyPassword: '' };
@@ -49,7 +49,7 @@ if (Astro.request.method === 'POST') {
       await listSites(values.umami.replace(/\/+$/, ''), values.umamiKey, fetch);
     }
     const appGiven = connectable && !savedApp && [values.clientId, values.clientSecret, values.configId].some((field) => field !== '');
-    if (appGiven) await saveApp(platform, values, Astro.url.origin);
+    if (appGiven) await saveApp({ platform }, values, Astro.url.origin);
     const key = await addChannel(root, { platform, name: values.name });
     if (instagram) await setUsername(root, key, values.username);
     if (bluesky) {

@@ -6,7 +6,7 @@ import Text from '@popupcity/ui/src/components/Text.astro';
 import type { Platform } from '../../src/types.ts';
 
 interface Props {
-  platform: Platform;
+  platform: Platform | 'linkedin-pages';
 }
 interface Step {
   title: string;
@@ -36,6 +36,12 @@ const steps: Record<string, Step[]> = {
     { title: 'Add the permissions', text: 'Create a configuration with a system-user access token and your Page as asset, with these permissions:', permissions: ['pages_show_list', 'pages_manage_posts'] },
     { title: 'Save the redirect URL', text: 'Copy the Redirect URL from the channel page and add it in that configuration and under Facebook Login for Business, Valid OAuth Redirect URIs.' },
     { title: 'Paste the app details', text: 'Copy the Meta app ID, the app secret and the configuration ID into the fields on the channel page.' }
+  ],
+  'linkedin-pages': [
+    { title: 'Create a separate app', text: 'LinkedIn only gives the Community Management API to an app with no other product. Create a second app in LinkedIn for developers, with your company page as its page.', link: { href: 'https://www.linkedin.com/developers/apps', label: 'Open LinkedIn for developers' } },
+    { title: 'Request the API', text: 'Under Products request "Community Management API" (Development Tier) and wait for LinkedIn to approve it. Then these scopes are available:', permissions: ['r_organization_social', 'w_organization_social', 'rw_organization_admin'] },
+    { title: 'Save the redirect URL', text: 'Copy the Redirect URL from the channel page and add it under Auth in this app.' },
+    { title: 'Paste the app details', text: 'Copy the client ID and client secret from Auth into the fields on the channel page. You must be an administrator of the page.' }
   ],
   linkedin: [
     { title: 'Create the app', text: 'One app serves every LinkedIn channel. Create an app in LinkedIn for developers.', link: { href: 'https://www.linkedin.com/developers/apps', label: 'Open LinkedIn for developers' } },

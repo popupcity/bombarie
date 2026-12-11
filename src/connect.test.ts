@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { authorizeUrl, connectProblem, sendProblem, exchangeCode, fetchProfile, finishFacebook, finishInstagram, finishLinkedin, metaAuthorizeUrl } from './connect.ts';
+import { appKeyOf, authorizeUrl, connectProblem, finishLinkedinPage, sendProblem, exchangeCode, fetchProfile, finishFacebook, finishInstagram, finishLinkedin, metaAuthorizeUrl } from './connect.ts';
 import { loadChannels, setChannelField } from './channels.ts';
 import { readTokens } from './secrets.ts';
 
@@ -69,10 +69,10 @@ test('setChannelField adds the urn and keeps comments and other channels', async
   );
 });
 
-test('only a LinkedIn person channel or an Instagram channel can be connected', () => {
+test('LinkedIn people and pages, Instagram and the other connectable platforms can be connected', () => {
   assert.equal(connectProblem({ platform: 'linkedin', kind: 'person' }), null);
   assert.equal(connectProblem({ platform: 'linkedin' }), null);
-  assert.match(connectProblem({ platform: 'linkedin', kind: 'organization' }) ?? '', /Community Management/);
+  assert.equal(connectProblem({ platform: 'linkedin', kind: 'organization' }), null);
   assert.match(connectProblem({ platform: 'substack' }) ?? '', /only LinkedIn, Instagram, Facebook, Threads and Bluesky/);
   assert.equal(connectProblem(undefined), 'unknown channel');
 });
@@ -126,7 +126,8 @@ test('a missing or expired token is a problem, with the fix', () => {
 test('platforms without a sender and company pages are never connected', () => {
   assert.equal(sendProblem({ platform: 'instagram' }, { accessToken: 't' }, connectNow), null);
   assert.match(sendProblem({ platform: 'facebook' }, undefined, connectNow) ?? '', /manual until you connect it/);
-  assert.match(sendProblem({ ...person, kind: 'organization' }, { accessToken: 't' }, connectNow) ?? '', /company page/);
+  assert.equal(sendProblem({ ...person, kind: 'organization' }, { accessToken: 't' }, connectNow), null);
+  assert.match(sendProblem({ ...person, kind: 'organization' }, undefined, connectNow) ?? '', /manual until you connect it/);
 });
 
 test('substack is always manual', () => {
@@ -224,4 +225,54 @@ test('finishFacebook falls back to /me/accounts, picks by page id or name, and r
   await assert.rejects(finishFacebook({ ...base, tokens: join(dir, 'x.json'), fetchImpl: pageFetch(pages, [], []) }), /does not include pages_manage_posts/);
   await assert.rejects(finishFacebook({ ...base, channel: { platform: 'facebook', name: 'Nope' }, tokens: join(dir, 'x.json'), fetchImpl: pageFetch(pages) }), /several pages were shared/);
   await assert.rejects(finishFacebook({ ...base, channel: { platform: 'facebook', page: '9' }, tokens: join(dir, 'x.json'), fetchImpl: pageFetch(pages) }), /has the id 9/);
+});
+
+test('a page channel uses its own LinkedIn app and asks for the page scopes', () => {
+  assert.equal(appKeyOf({ platform: 'linkedin', kind: 'organization' }), 'linkedin-pages');
+  assert.equal(appKeyOf({ platform: 'linkedin', kind: 'person' }), 'linkedin');
+  assert.equal(appKeyOf({ platform: 'linkedin' }), 'linkedin');
+  assert.equal(appKeyOf({ platform: 'instagram' }), 'instagram');
+  const person = new URL(authorizeUrl('c', 'r', 's')).searchParams.get('scope');
+  const page = new URL(authorizeUrl('c', 'r', 's', true)).searchParams.get('scope');
+  assert.equal(person, 'openid profile w_member_social');
+  assert.equal(page, 'r_organization_social w_organization_social rw_organization_admin');
+});
+
+function pageRepo(urn?: string) {
+  const root = mkdtempSync(join(tmpdir(), 'page-'));
+  mkdirSync(join(root, 'channels'), { recursive: true });
+  writeFileSync(join(root, 'channels', 'channels.yml'), `pop-linkedin:\n  platform: linkedin\n  kind: organization\n${urn ? `  urn: ${urn}\n` : ''}`);
+  return { root, tokens: join(root, 'tokens.json'), channel: loadChannels(root)['pop-linkedin']! };
+}
+
+const pagesFetch = (organizations: string[]) =>
+  ((url: string) =>
+    Promise.resolve(
+      url.includes('accessToken')
+        ? new Response(JSON.stringify({ access_token: 'tok', expires_in: 3600 }), { status: 200 })
+        : new Response(JSON.stringify({ elements: organizations.map((organization) => ({ organization })) }), { status: 200 })
+    )) as unknown as typeof fetch;
+
+const pageArgs = (repo: ReturnType<typeof pageRepo>, organizations: string[]) => ({ root: repo.root, name: 'pop-linkedin', channel: repo.channel, clientId: 'c', clientSecret: 's', code: 'x', redirectUri: 'r', tokens: repo.tokens, now, fetchImpl: pagesFetch(organizations) });
+
+test('connecting a page saves the token when the account administers it', async () => {
+  const repo = pageRepo('urn:li:organization:1');
+  const done = await finishLinkedinPage(pageArgs(repo, ['urn:li:organization:1', 'urn:li:organization:2']));
+  assert.equal(done.urn, 'urn:li:organization:1');
+  assert.equal((await readTokens(repo.tokens))['pop-linkedin']?.accessToken, 'tok');
+});
+
+test('connecting a page refuses an account that does not administer it, and saves nothing', async () => {
+  const repo = pageRepo('urn:li:organization:1');
+  await assert.rejects(finishLinkedinPage(pageArgs(repo, ['urn:li:organization:2'])), /do not administer urn:li:organization:1/);
+  assert.equal((await readTokens(repo.tokens))['pop-linkedin'], undefined);
+});
+
+test('a page channel without an ID takes the only page the account administers, and asks otherwise', async () => {
+  const one = pageRepo();
+  const done = await finishLinkedinPage(pageArgs(one, ['urn:li:organization:7']));
+  assert.equal(done.urn, 'urn:li:organization:7');
+  assert.match(readFileSync(join(one.root, 'channels', 'channels.yml'), 'utf8'), /urn: urn:li:organization:7/);
+  await assert.rejects(finishLinkedinPage(pageArgs(pageRepo(), ['urn:li:organization:7', 'urn:li:organization:8'])), /several LinkedIn pages/);
+  await assert.rejects(finishLinkedinPage(pageArgs(pageRepo(), [])), /no LinkedIn pages/);
 });

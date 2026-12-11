@@ -17,7 +17,7 @@ interface Props {
   username?: string;
   feed?: string;
   umami?: { address: string; keySaved: boolean; sites: UmamiSite[]; site?: string | undefined };
-  setup?: { clientId: string; secretSaved: boolean; configId: string; redirectUri: string };
+  setup?: { clientId: string; secretSaved: boolean; configId: string; redirectUri: string; guide?: string };
   remove?: { id: string; label: string; blocked?: string };
   keySaved?: boolean;
 }
@@ -66,7 +66,7 @@ const hint = `${platform === 'substack' ? 'The RSS address of this publication' 
             <CopyField id="redirect" label="Redirect URL" value={setup.redirectUri} />
           </Field>
           <AppFields platform={platform} clientId={setup.clientId} secretSaved={setup.secretSaved} configId={setup.configId} />
-          <Button href={`/docs/${platform}`} target="_blank" rel="noopener" variant="outline" class="self-start">
+          <Button href={`/docs/${setup.guide ?? platform}`} target="_blank" rel="noopener" variant="outline" class="self-start">
             Setup guide
             <Icon name="arrow-square-out" />
           </Button>
