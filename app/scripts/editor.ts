@@ -421,7 +421,7 @@ function init(root: HTMLElement) {
       next.splice(to, 0, ...next.splice(from, 1));
       setReplyImages(wrapper, next);
     };
-    wrapper.querySelector('[data-list]')?.replaceChildren(...names.map((name, index) => tileOf(name, index, names.length, reordered, (at) => setReplyImages(wrapper, names.filter((_, position) => position !== at)))));
+    wrapper.querySelector('[data-list]')?.replaceChildren(...names.map((name, index) => tileOf(name, index, names.length, reordered, (at) => setReplyImages(wrapper, names.filter((_, position) => position !== at)), true)));
     lockTiles(wrapper);
   }
 

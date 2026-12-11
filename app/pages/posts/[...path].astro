@@ -44,7 +44,7 @@ import { telegramOf } from '../../lib/telegram.ts';
 import { content, deleteFromPlatform, loadConnections, markPosted, setStoryLink, outcomeWording, postRepliesNow, root, setFlash, startPostNow, states, takeFlash, unmarkPosted } from '../../lib/data.ts';
 import { forgetOutcome, lastOutcome } from '../../../src/progress.ts';
 import { isAutomatic } from '../../../src/connect.ts';
-import { jsonForScript, plannedText, MENU, MENU_ITEM, CARET, SEGMENT, SEGMENTS, byWhom, PANEL, BANDS, BAND, BOX_MEDIA, BOX_STRIP, BOX_TEXT, FIELD } from '../../lib/ui.ts';
+import { jsonForScript, plannedText, MENU, MENU_ITEM, CARET, SEGMENT, SEGMENTS, byWhom, PANEL, BANDS, BAND, BOX_STRIP, BOX_TEXT, FIELD } from '../../lib/ui.ts';
 import { variantOptions } from '../../lib/variants.ts';
 import ActionPanel from '../../components/ActionPanel.astro';
 import ActionRow from '../../components/ActionRow.astro';
@@ -310,9 +310,9 @@ const addable = variantOptions(channelInfos(loadChannels(root))).filter((option)
                     )}
                     {(variant.platform === 'threads' || pageReplies) && (
                       <template id="reply-media">
-                        <div data-box-media class={BOX_MEDIA}>
+                        <div data-box-media class={BOX_STRIP}>
                           <ul data-list class="contents" />
-                          <Dropzone id="reply-dropzone" inputId="reply-input" accept={variant.platform === 'threads' ? `${IMAGES},video/mp4` : 'image/jpeg,image/png,image/gif'} title="Add media" />
+                          <Dropzone id="reply-dropzone" inputId="reply-input" accept={variant.platform === 'threads' ? `${IMAGES},video/mp4` : 'image/jpeg,image/png,image/gif'} title="Add media" class="size-32 sm:size-40" />
                         </div>
                       </template>
                     )}
