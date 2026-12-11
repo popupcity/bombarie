@@ -135,7 +135,7 @@ const known = loadChannels(root);
 const authors =
   variant.platform === 'linkedin'
     ? channelInfos(known)
-        .filter((info) => isPerson(known[info.name]))
+        .filter((info) => isPerson(known[info.name]) || info.name === variant.channel)
         .map((info) => ({ key: info.name, name: info.label, avatar: info.avatar, usable: !connections[info.name] }))
     : [];
 const pickable = authors.filter((author) => author.usable || author.key === variant.channel).sort((a, b) => Number(b.key === variant.channel) - Number(a.key === variant.channel));
