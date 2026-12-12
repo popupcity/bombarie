@@ -6,6 +6,7 @@ export interface McpToken {
   user: string;
   hash: string;
   created: string;
+  schedule?: true;
 }
 
 const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
@@ -27,6 +28,13 @@ export function addToken(list: McpToken[], name: string, user: string, now: Date
   const token = `bmb_${randomBytes(24).toString('base64url')}`;
   return { list: [...list, { id: randomBytes(6).toString('hex'), name: label, user, hash: hashOf(token), created: now.toISOString() }], token };
 }
+
+export const setSchedule = (list: McpToken[], id: string, on: boolean): McpToken[] =>
+  list.map((item) => {
+    if (item.id !== id) return item;
+    const { schedule: _, ...rest } = item;
+    return on ? { ...rest, schedule: true } : rest;
+  });
 
 export const removeToken = (list: McpToken[], id: string): McpToken[] => list.filter((item) => item.id !== id);
 

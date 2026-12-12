@@ -6,9 +6,9 @@ import { test } from 'node:test';
 import { loadCampaign } from './campaign.ts';
 import { fileContentStore } from './content-store.ts';
 import { withStatus } from './frontmatter.ts';
-import { McpProblem, addVariantTo, createDraft, deleteDraft, getPost, listChannels, listPosts, updateDraft } from './mcp.ts';
+import { McpProblem, addVariantTo, createDraft, deleteDraft, getPost, listChannels, listPosts, schedulePost, unschedulePost, updateDraft } from './mcp.ts';
 import type { McpContext } from './mcp.ts';
-import { addToken, findToken, limited, parseTokens, removeToken } from './mcp-tokens.ts';
+import { addToken, findToken, limited, parseTokens, removeToken, setSchedule } from './mcp-tokens.ts';
 import { fileStore } from './state.ts';
 
 function context(): McpContext {
@@ -228,4 +228,67 @@ test('add_variant takes media too', async () => {
   const added = await addVariantTo(ctx, { path: made.folder, channel: 'pop-threads', body: 'b\n\n![](t.jpg)', media: [{ filename: 't.jpg', content_base64: JPEG }] });
   assert.deepEqual(added.variants[0]!.problems, []);
   assert.ok(existsSync(join(ctx.root, 'posts', made.folder, 't.jpg')));
+});
+
+const planner = (ctx: McpContext): McpContext => ({ ...ctx, schedule: true });
+
+test('without the schedule scope nothing can be planned or unplanned', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Held', channels: [{ channel: 'pop-linkedin', body: 'a' }], date: '2026-12-20T09:00' });
+  await assert.rejects(schedulePost(ctx, { path: `${made.folder}/pop-linkedin` }), /cannot plan/);
+  await assert.rejects(unschedulePost(ctx, { path: `${made.folder}/pop-linkedin` }), /cannot plan/);
+});
+
+test('a draft with a date is planned, then goes back to a draft', async () => {
+  const ctx = planner(context());
+  const made = await createDraft(ctx, { title: 'Go', channels: [{ channel: 'pop-linkedin', body: 'a' }], date: '2026-12-20T09:00' });
+  const path = `${made.folder}/pop-linkedin`;
+  const planned = await schedulePost(ctx, { path });
+  assert.equal(planned.variants[0]!.status, 'planned');
+  await assert.rejects(updateDraft(ctx, { path, body: 'b' }), /never planned/);
+  const back = await unschedulePost(ctx, { path });
+  assert.equal(back.variants[0]!.status, 'draft');
+});
+
+test('planning sets the date it is given', async () => {
+  const ctx = planner(context());
+  const made = await createDraft(ctx, { title: 'Dated', channels: [{ channel: 'pop-linkedin', body: 'a' }] });
+  const path = `${made.folder}/pop-linkedin`;
+  const planned = await schedulePost(ctx, { path, date: '2026-12-21T10:30' });
+  assert.match(planned.variants[0]!.file, /2026-12-21T10:30/);
+});
+
+test('planning has the same checks as the UI: a past date, an empty text and a changed revision are refused', async () => {
+  const ctx = planner(context());
+  const old = await createDraft(ctx, { title: 'Old', channels: [{ channel: 'pop-linkedin', body: 'a' }], date: '2026-12-01T09:00' });
+  await assert.rejects(schedulePost(ctx, { path: `${old.folder}/pop-linkedin` }), /future/);
+  const empty = await createDraft(ctx, { title: 'Empty', channels: [{ channel: 'pop-linkedin', body: '' }], date: '2026-12-20T09:00' });
+  await assert.rejects(schedulePost(ctx, { path: `${empty.folder}/pop-linkedin` }), /not planned/);
+  const fresh = await createDraft(ctx, { title: 'Fresh', channels: [{ channel: 'pop-linkedin', body: 'a' }], date: '2026-12-20T09:00' });
+  await assert.rejects(schedulePost(ctx, { path: `${fresh.folder}/pop-linkedin`, revision: 'stale' }), /changed since/);
+});
+
+test('an unconnected channel makes a planned post a reminder, never an automatic one', async () => {
+  const ctx = { ...planner(context()), connection: async () => 'The channel is not connected.' };
+  const made = await createDraft(ctx, { title: 'Loose', channels: [{ channel: 'pop-linkedin', body: 'a' }], date: '2026-12-20T09:00' });
+  const planned = await schedulePost(ctx, { path: `${made.folder}/pop-linkedin` });
+  assert.match(planned.variants[0]!.file, /manual: true/);
+});
+
+test('a planned post with a state cannot be unplanned or planned again', async () => {
+  const ctx = planner(context());
+  const made = await createDraft(ctx, { title: 'Sent', channels: [{ channel: 'pop-linkedin', body: 'a' }], date: '2026-12-20T09:00' });
+  const path = `${made.folder}/pop-linkedin`;
+  await schedulePost(ctx, { path });
+  await ctx.states.create(`${made.folder}/pop-linkedin.md`, { status: 'posted', at: '2026-12-20T09:00:00Z' } as never);
+  await assert.rejects(unschedulePost(ctx, { path }), /not been posted/);
+  await assert.rejects(schedulePost(ctx, { path }), /never planned/);
+});
+
+test('the schedule grant is a flag on one token and can be taken away', () => {
+  const { list } = addToken([], 'agent', 'jeroen', new Date('2026-12-12T09:00:00Z'));
+  const id = list[0]!.id;
+  assert.equal(list[0]!.schedule, undefined);
+  assert.equal(setSchedule(list, id, true)[0]!.schedule, true);
+  assert.equal(setSchedule(setSchedule(list, id, true), id, false)[0]!.schedule, undefined);
 });

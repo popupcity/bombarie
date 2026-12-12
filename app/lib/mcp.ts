@@ -4,14 +4,14 @@ import { dirname, join } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import { McpProblem, addVariantTo, createDraft, deleteDraft, getPost, listChannels, listPosts, updateDraft } from '../../src/mcp.ts';
+import { McpProblem, addVariantTo, createDraft, deleteDraft, getPost, listChannels, listPosts, schedulePost, unschedulePost, updateDraft } from '../../src/mcp.ts';
 import type { McpContext, RequestLog } from '../../src/mcp.ts';
 import { findToken, limited, parseTokens } from '../../src/mcp-tokens.ts';
 import type { McpToken } from '../../src/mcp-tokens.ts';
 import { appsPath, readSetting, writeSetting } from '../../src/secrets.ts';
 import { roleOf } from '../../src/users.ts';
 import { users } from './auth.ts';
-import { content, root, states } from './data.ts';
+import { content, loadConnections, root, states } from './data.ts';
 
 const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const hits = new Map<string, number[]>();
@@ -50,7 +50,7 @@ const MEDIA = z.array(z.object({ filename: z.string(), content_base64: z.string(
 const text = (value: unknown) => ({ content: [{ type: 'text' as const, text: JSON.stringify(value, null, 2) }] });
 
 function serverFor(token: McpToken): McpServer {
-  const ctx: McpContext = { root, store: content, states, user: token.user, requests };
+  const ctx: McpContext = { root, store: content, states, user: token.user, requests, schedule: token.schedule === true, connection: async (name) => (await loadConnections())[name] ?? null };
   const run = (tool: string, summary: string, work: () => Promise<unknown> | unknown) => async () => {
     try {
       const result = await work();
@@ -104,6 +104,18 @@ function serverFor(token: McpToken): McpServer {
     { description: 'Delete a draft: one channel file as folder/channel, or the whole post folder. Refuses anything planned, posted or ever planned.', inputSchema: { path: z.string().describe('folder or folder/channel'), revision: z.string().optional().describe('For a channel file: the revision you read; refused if it changed since') } },
     (input) => run('delete_draft', input.path, () => deleteDraft(ctx, input))()
   );
+  if (token.schedule) {
+    server.registerTool(
+      'schedule_post',
+      { description: 'Plan one channel file of a draft: sets the date (or keeps the one it has) and status planned, with the same checks as the Plan button. A channel that is not connected makes it a reminder, never an automatic post.', inputSchema: { path: z.string().describe('folder/channel'), date: z.string().optional().describe('Date and time in the installation time zone, 2026-12-11T09:00'), revision: z.string().optional().describe('The revision you read; refused if the post changed since') } },
+      (input) => run('schedule_post', input.path, () => schedulePost(ctx, input))()
+    );
+    server.registerTool(
+      'unschedule_post',
+      { description: 'Take a planned channel file back to a draft. Refuses anything that was posted or is being posted.', inputSchema: { path: z.string().describe('folder/channel'), revision: z.string().optional().describe('The revision you read; refused if the post changed since') } },
+      (input) => run('unschedule_post', input.path, () => unschedulePost(ctx, input))()
+    );
+  }
   return server;
 }
 

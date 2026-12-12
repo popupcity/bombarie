@@ -1,8 +1,8 @@
-import { addVariant, createPost, deletePost, deleteVariant, loadCampaign, postFolders, saveVariant, slugify, VARIANT_TYPES } from './campaign.ts';
+import { PlanBlocked, addVariant, createPost, deletePost, deleteVariant, loadCampaign, postFolders, saveVariant, slugify, VARIANT_TYPES } from './campaign.ts';
 import type { Campaign } from './campaign.ts';
 import { channelInfos, loadChannels } from './channels.ts';
 import type { ContentStore } from './content-store.ts';
-import { statusOfRaw, withBody, withDate, withManual } from './frontmatter.ts';
+import { readFields, statusOfRaw, withBody, withDate, withManual, withStatus } from './frontmatter.ts';
 import { tidyName } from './media.ts';
 import { allMedia } from './parts.ts';
 import { readPosts } from './posts.ts';
@@ -25,6 +25,8 @@ export interface McpContext {
   user: string;
   requests: RequestLog;
   now?: Date;
+  schedule?: boolean;
+  connection?: (channel: string) => Promise<string | null>;
 }
 
 type Variant = Campaign['variants'][number];
@@ -256,5 +258,40 @@ export async function deleteDraft(ctx: McpContext, input: { path: string; revisi
       problem(err instanceof Error && err.message.includes('at least one variant') ? 'this is the last file of the post; delete the whole post folder instead' : 'the post could not be deleted');
     }
     return { deleted: input.path };
+  });
+}
+
+export async function schedulePost(ctx: McpContext, input: { path: string; date?: string | undefined; revision?: string | undefined }) {
+  return guard(async () => {
+    if (!ctx.schedule) problem('this token cannot plan posts');
+    const date = whenOf(input.date);
+    const { folder, base } = folderOf(input.path);
+    if (!base) problem('path must be folder/channel');
+    const current = campaignOf(ctx, folder).variants.find((variant) => variant.base === base) ?? problem('post not found');
+    if ((await ctx.states.get(`${folder}/${base}.md`)) || statusOfRaw(current.raw) !== 'draft') problem('only a draft that was never planned can be planned');
+    if (input.revision && input.revision !== current.revision) problem('the post changed since you read it; read it again');
+    const fields = readFields(current.raw);
+    if (!date && !(fields.ok && fields.date)) problem('give a date; the draft has none');
+    const raw = withStatus(date ? withDate(current.raw, date) : current.raw, 'planned');
+    try {
+      await saveVariant(ctx.root, ctx.store, folder, base!, { raw, revision: current.revision, by: ctx.user }, ctx.now, ctx.connection);
+    } catch (err) {
+      if (err instanceof PlanBlocked) problem(`not planned: ${err.problems.join('; ')}`);
+      throw err;
+    }
+    return getPost(ctx, { path: `${folder}/${base}` });
+  });
+}
+
+export async function unschedulePost(ctx: McpContext, input: { path: string; revision?: string | undefined }) {
+  return guard(async () => {
+    if (!ctx.schedule) problem('this token cannot plan posts');
+    const { folder, base } = folderOf(input.path);
+    if (!base) problem('path must be folder/channel');
+    const current = campaignOf(ctx, folder).variants.find((variant) => variant.base === base) ?? problem('post not found');
+    if ((await ctx.states.get(`${folder}/${base}.md`)) || statusOfRaw(current.raw) !== 'planned') problem('only a planned post that has not been posted can go back to a draft');
+    if (input.revision && input.revision !== current.revision) problem('the post changed since you read it; read it again');
+    await saveVariant(ctx.root, ctx.store, folder, base!, { raw: withStatus(current.raw, 'draft'), revision: current.revision, by: ctx.user }, ctx.now);
+    return getPost(ctx, { path: `${folder}/${base}` });
   });
 }

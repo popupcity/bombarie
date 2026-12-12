@@ -29,7 +29,7 @@ import { passkeys, secret, users } from '../lib/auth.ts';
 import { root } from '../lib/data.ts';
 import { setOutcome, takeOutcome } from '../lib/connect.ts';
 import { mcpEnabled, mcpTokens, saveMcpTokens, setMcpEnabled } from '../lib/mcp.ts';
-import { addToken, removeToken } from '../../src/mcp-tokens.ts';
+import { addToken, removeToken, setSchedule } from '../../src/mcp-tokens.ts';
 
 const actor = Astro.locals.user ?? '';
 if (Astro.locals.role !== 'admin') return Astro.redirect('/');
@@ -54,6 +54,7 @@ if (Astro.request.method === 'POST') {
         newToken = made.token;
         newTokenName = String(form.get('name') ?? '').trim();
       } else if (action === 'remove') await saveMcpTokens(removeToken(await mcpTokens(), String(form.get('id') ?? '')));
+      else if (action === 'plan-on' || action === 'plan-off') await saveMcpTokens(setSchedule(await mcpTokens(), String(form.get('id') ?? ''), action === 'plan-on'));
     } else if (form.get('part') === 'telegram') {
       const token = String(form.get('token') ?? '').trim();
       const chat = String(form.get('chat') ?? '').trim();
@@ -162,9 +163,10 @@ const roles: [Role, string][] = [['admin', 'Can add and remove users.'], ['membe
                     {agentTokens.map((item) => (
                       <Card as="li" class="flex items-center gap-4">
                         <Text class="min-w-0 flex-1 truncate">{item.name}</Text>
-                        <form method="post">
+                        <form method="post" class="contents">
                           <input type="hidden" name="part" value="mcp" />
                           <input type="hidden" name="id" value={item.id} />
+                          <Button type="submit" name="action" value={item.schedule ? 'plan-off' : 'plan-on'} variant="outline" size="sm">{item.schedule ? 'Can plan' : 'Draft only'}</Button>
                           <TrashButton type="submit" name="action" value="remove" label={`Revoke ${item.name}`} title="Revoke" />
                         </form>
                       </Card>
