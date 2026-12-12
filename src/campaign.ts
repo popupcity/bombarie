@@ -218,7 +218,7 @@ export function slugify(title: string): string {
     .replace(/-+$/, '');
 }
 
-function postFolders(root: string): string[] {
+export function postFolders(root: string): string[] {
   const dir = join(root, 'posts');
   return existsSync(dir) ? readdirSync(dir).filter((name) => /^\d{4}-\d{2}-\d{2}-/.test(name)).sort() : [];
 }

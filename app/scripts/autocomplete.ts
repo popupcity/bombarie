@@ -1,6 +1,6 @@
 import { icons } from '@popupcity/ui/src/components/icons.ts';
 import { h } from './dom.ts';
-import { suggest, triggerAt } from '../../src/mentions.ts';
+import { mentionText, suggest, triggerAt } from '../../src/mentions.ts';
 import type { Entities, Entity, Trigger } from '../../src/mentions.ts';
 
 const COPY = [
@@ -119,7 +119,7 @@ export function autocomplete(area: HTMLTextAreaElement, kind: Trigger, entities:
     if (!entity) return;
     const end = area.selectionStart;
     const tail = kind === 'wiki' && area.value.slice(end, end + 2) === ']]' ? end + 2 : end;
-    area.setRangeText(kind === 'wiki' ? `[[${entity.name}]]` : `@${entity.name}`, start, tail, 'end');
+    area.setRangeText(mentionText(entity, platform, kind), start, tail, 'end');
     area.dispatchEvent(new Event('input', { bubbles: true }));
     close();
   }

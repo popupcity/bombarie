@@ -7,7 +7,7 @@ import type { Entities, Entity } from '../../src/mentions.ts';
 import { preview } from '../../src/preview.ts';
 import type { Preview } from '../../src/preview.ts';
 import { dateLabel, postsNow, readiness } from '../../src/plan.ts';
-import { sentence } from '../../src/text.ts';
+import { endsWord, firstUrl, sentence } from '../../src/text.ts';
 import { clock, longWhenLabel, parseDate, whenLabel, ymd } from '../../src/time.ts';
 import { coverLabel, isDocument, mediaKind, needsCover } from '../../src/types.ts';
 import { pdfCover } from './pdfcover.ts';
@@ -1020,6 +1020,13 @@ function init(root: HTMLElement) {
       const paint = () => card && void fillCards([card], linkInput.value.trim(), ticket, () => (card.hidden = !card.dataset.valid));
       linkInput.addEventListener('change', paint);
       if (link !== '') paint();
+      area.addEventListener('input', (event) => {
+        const url = firstUrl(area.value);
+        if (!url || !endsWord(event) || linkInput.value.trim() !== '' || (wrapper as HTMLElement).dataset.sealed !== undefined || imagesOf(wrapper).length > 0) return;
+        linkInput.value = url;
+        linkInput.dispatchEvent(new Event('input'));
+        linkInput.dispatchEvent(new Event('change'));
+      });
     }
     const box = h('div', { 'data-box': true, class: `${BANDS} relative col-span-2 md:col-span-1 md:col-start-2` }, h('div', { class: 'flex flex-col divide-y divide-line' }, h('div', { class: `${BAND} relative` }, area), ...(linkBand ? [linkBand] : []), ...(media ? [media] : [])), remove, ...(delay ? [delay] : []));
     const wrapper = h('div', { 'data-reply': '', class: 'grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2' }, replyFace(), name, box);
@@ -1053,6 +1060,13 @@ function init(root: HTMLElement) {
     lockSentReplies();
   }
   body.addEventListener('input', commitBody);
+  body.addEventListener('input', (event) => {
+    const url = firstUrl(body.value);
+    if (!link || sealed || !url || !endsWord(event) || linkTaken() || pictured()) return;
+    link.value = url;
+    link.dispatchEvent(new Event('input'));
+    link.dispatchEvent(new Event('change'));
+  });
   function addComment(by?: string) {
     moving(() => {
       const area = addReplyField('', by);

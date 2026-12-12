@@ -43,6 +43,9 @@ export type Trigger = 'at' | 'wiki';
 const NAME_CHAR = /[\p{L}\p{N}._%+-]/u;
 const MAX_QUERY = 40;
 
+export const mentionText = (entity: Entity, platform: string, kind: Trigger): string =>
+  kind === 'wiki' ? `[[${entity.name}]]` : platform === 'instagram' && entity.instagram ? `@${entity.instagram}` : `@${entity.name}`;
+
 export function toEdit(body: string, entities: Entities): string {
   return body.replace(WIKILINK, (match, raw: string) => {
     const entity = entities.get(entityKey(raw));

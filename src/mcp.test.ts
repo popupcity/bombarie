@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { loadCampaign } from './campaign.ts';
 import { fileContentStore } from './content-store.ts';
-import { McpProblem, addVariantTo, createDraft, getPost, listChannels, listPosts, updateDraft } from './mcp.ts';
+import { withStatus } from './frontmatter.ts';
+import { McpProblem, addVariantTo, createDraft, deleteDraft, getPost, listChannels, listPosts, updateDraft } from './mcp.ts';
 import type { McpContext } from './mcp.ts';
 import { addToken, findToken, limited, parseTokens, removeToken } from './mcp-tokens.ts';
 import { fileStore } from './state.ts';
@@ -181,7 +182,44 @@ test('a picture the body names but nobody uploaded is a problem, and update_draf
   const path = made.variants[0]!.path.replace(/\.md$/, '');
   const fixed = await updateDraft(ctx, { path, media: [{ filename: 'later.jpg', content_base64: JPEG }] });
   assert.deepEqual(fixed.variants[0]!.problems, []);
-  await assert.rejects(updateDraft(ctx, { path, media: [{ filename: 'later.jpg', content_base64: JPEG }] }), /already in this post/);
+});
+
+test('update_draft replaces a file of the same name; add_variant still refuses one', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Swap', channels: [{ channel: 'pop-linkedin', body: 'a\n\n![](s.jpg)' }], media: [{ filename: 's.jpg', content_base64: Buffer.from('old').toString('base64') }] });
+  await updateDraft(ctx, { path: `${made.folder}/pop-linkedin`, media: [{ filename: 's.jpg', content_base64: Buffer.from('new').toString('base64') }] });
+  assert.equal(readFileSync(join(ctx.root, 'posts', made.folder, 's.jpg'), 'utf8'), 'new');
+  await assert.rejects(addVariantTo(ctx, { path: made.folder, channel: 'pop-threads', body: 'b', media: [{ filename: 's.jpg', content_base64: JPEG }] }), /already in this post/);
+});
+
+test('a second draft with a similar title warns and names the existing folder; a different one does not', async () => {
+  const ctx = context();
+  const first = await createDraft(ctx, { title: 'Expo opens in Paris', channels: [{ channel: 'pop-linkedin', body: 'a' }] });
+  const second = await createDraft(ctx, { title: 'Expo opens', channels: [{ channel: 'pop-threads', body: 'b' }] });
+  assert.match(second.variants[0]!.problems.join(), new RegExp(`similar title exists: ${first.folder}.*add_variant`));
+  const other = await createDraft(ctx, { title: 'Something else entirely', channels: [{ channel: 'pop-threads', body: 'c' }] });
+  assert.deepEqual(other.variants[0]!.problems, []);
+});
+
+test('a draft file or a whole draft folder can be deleted; the last file needs the folder', async () => {
+  const ctx = context();
+  const made = await createDraft(ctx, { title: 'Gone', channels: [{ channel: 'pop-linkedin', body: 'a' }, { channel: 'pop-threads', body: 'b' }] });
+  await deleteDraft(ctx, { path: `${made.folder}/pop-threads` });
+  assert.equal((await getPost(ctx, { path: made.folder })).variants.length, 1);
+  await assert.rejects(deleteDraft(ctx, { path: `${made.folder}/pop-linkedin` }), /whole post folder/);
+  await deleteDraft(ctx, { path: made.folder });
+  assert.equal((await listPosts(ctx, {})).posts.length, 0);
+});
+
+test('planned posts, posts with a state and changed revisions are not deleted', async () => {
+  const ctx = context();
+  const planned = await createDraft(ctx, { title: 'Planned one', channels: [{ channel: 'pop-linkedin', body: 'a' }] });
+  const file = join(ctx.root, 'posts', planned.folder, 'pop-linkedin.md');
+  writeFileSync(file, withStatus(readFileSync(file, 'utf8'), 'planned'));
+  await assert.rejects(deleteDraft(ctx, { path: planned.folder }), /only drafts/);
+  const draft = await createDraft(ctx, { title: 'Unrelated draft', channels: [{ channel: 'pop-linkedin', body: 'a' }] });
+  await assert.rejects(deleteDraft(ctx, { path: `${draft.folder}/pop-linkedin`, revision: 'stale' }), /changed since/);
+  await assert.rejects(deleteDraft(ctx, { path: 'nope' }), /not found/);
 });
 
 test('add_variant takes media too', async () => {

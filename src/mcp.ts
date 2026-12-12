@@ -1,4 +1,4 @@
-import { addVariant, createPost, loadCampaign, saveVariant, VARIANT_TYPES } from './campaign.ts';
+import { addVariant, createPost, deletePost, deleteVariant, loadCampaign, postFolders, saveVariant, slugify, VARIANT_TYPES } from './campaign.ts';
 import type { Campaign } from './campaign.ts';
 import { channelInfos, loadChannels } from './channels.ts';
 import type { ContentStore } from './content-store.ts';
@@ -162,9 +162,21 @@ function decodeMedia(media: Media | undefined): { name: string; bytes: Uint8Arra
   return images;
 }
 
-async function saveMedia(ctx: McpContext, folder: string, images: { name: string; bytes: Uint8Array }[]): Promise<void> {
-  for (const image of images) if (await ctx.store.readFile(`posts/${folder}/${image.name}`)) problem(`${image.name} is already in this post; use another file name`);
+async function saveMedia(ctx: McpContext, folder: string, images: { name: string; bytes: Uint8Array }[], replace = false): Promise<void> {
+  if (!replace) for (const image of images) if (await ctx.store.readFile(`posts/${folder}/${image.name}`)) problem(`${image.name} is already in this post; use another file name`);
   for (const image of images) await ctx.store.writeFile(`posts/${folder}/${image.name}`, image.bytes);
+}
+
+const words = (text: string): Set<string> => new Set(text.split('-').filter((word) => word.length > 1));
+
+function similarFolders(ctx: McpContext, title: string): string[] {
+  const mine = words(slugify(title));
+  if (mine.size === 0) return [];
+  return postFolders(ctx.root).filter((folder) => {
+    const theirs = words(folder.replace(/^\d{4}-\d{2}-\d{2}-/, '').replace(/-\d+$/, ''));
+    const shared = [...mine].filter((word) => theirs.has(word)).length;
+    return shared > 0 && shared / Math.min(mine.size, theirs.size) >= 0.75;
+  });
 }
 
 export interface DraftChannel {
@@ -187,11 +199,15 @@ export async function createDraft(
     if (new Set(names).size !== names.length) problem('a channel can appear only once');
     const images = decodeMedia(input.media);
     const date = whenOf(input.date);
+    const similar = similarFolders(ctx, input.title);
     const made = await createPost(ctx.root, ctx.store, { title: input.title, channels: names, by: ctx.user }, ctx.now);
     await saveMedia(ctx, made.folder, images);
     for (const entry of input.channels) await change(ctx, made.folder, entry.channel, { body: entry.body, date, manual: entry.manual });
     if (input.client_request_id) await ctx.requests.set(input.client_request_id, made.folder);
-    return getPost(ctx, { path: made.folder });
+    const result = await getPost(ctx, { path: made.folder });
+    if (similar.length === 0) return result;
+    const warning = `a post with a similar title exists: ${similar.join(', ')}; for the same story use add_variant on that folder instead`;
+    return { ...result, variants: result.variants.map((variant) => ({ ...variant, problems: [...variant.problems, warning] })) };
   });
 }
 
@@ -205,7 +221,7 @@ export async function updateDraft(ctx: McpContext, input: { path: string; body?:
     const current = campaignOf(ctx, folder).variants.find((variant) => variant.base === base) ?? problem('post not found');
     if ((await ctx.states.get(`${folder}/${base}.md`)) || statusOfRaw(current.raw) !== 'draft') problem('only a draft that was never planned can be changed');
     if (input.revision && input.revision !== current.revision) problem('the post changed since you read it; read it again');
-    await saveMedia(ctx, folder, images);
+    await saveMedia(ctx, folder, images, true);
     await change(ctx, folder, base!, { body: input.body, date, manual: input.manual });
     return getPost(ctx, { path: `${folder}/${base}` });
   });
@@ -224,3 +240,21 @@ export async function addVariantTo(ctx: McpContext, input: { path: string; chann
   });
 }
 
+
+export async function deleteDraft(ctx: McpContext, input: { path: string; revision?: string | undefined }) {
+  return guard(async () => {
+    const { folder, base } = folderOf(input.path);
+    const campaign = campaignOf(ctx, folder);
+    const targets = campaign.variants.filter((variant) => base === undefined || variant.base === base);
+    if (targets.length === 0) problem('post not found');
+    for (const variant of targets) if ((await ctx.states.get(`${folder}/${variant.base}.md`)) || statusOfRaw(variant.raw) !== 'draft') problem('only drafts that were never planned can be deleted');
+    if (input.revision && base && input.revision !== targets[0]!.revision) problem('the post changed since you read it; read it again');
+    try {
+      if (base) await deleteVariant(ctx.root, ctx.store, ctx.states, folder, base);
+      else await deletePost(ctx.root, ctx.store, ctx.states, folder);
+    } catch (err) {
+      problem(err instanceof Error && err.message.includes('at least one variant') ? 'this is the last file of the post; delete the whole post folder instead' : 'the post could not be deleted');
+    }
+    return { deleted: input.path };
+  });
+}

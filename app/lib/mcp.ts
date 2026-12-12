@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import { McpProblem, addVariantTo, createDraft, getPost, listChannels, listPosts, updateDraft } from '../../src/mcp.ts';
+import { McpProblem, addVariantTo, createDraft, deleteDraft, getPost, listChannels, listPosts, updateDraft } from '../../src/mcp.ts';
 import type { McpContext, RequestLog } from '../../src/mcp.ts';
 import { findToken, limited, parseTokens } from '../../src/mcp-tokens.ts';
 import type { McpToken } from '../../src/mcp-tokens.ts';
@@ -78,7 +78,7 @@ function serverFor(token: McpToken): McpServer {
   server.registerTool(
     'create_draft',
     {
-      description: 'Create a draft post: one file per channel, each with its own body. It is never planned; a person plans it in Bombarie.',
+      description: 'Create a draft post: one file per channel, each with its own body. It is never planned; a person plans it in Bombarie. One story is one post folder: for another channel or another date of the same story, use add_variant on the existing folder and update_draft to set its date, not a second create_draft.',
       inputSchema: {
         title: z.string(),
         channels: z.array(draftChannel).min(1).max(8),
@@ -91,13 +91,18 @@ function serverFor(token: McpToken): McpServer {
   );
   server.registerTool(
     'update_draft',
-    { description: 'Change the body, the date or both of one channel file of a draft. Refuses planned or posted posts, and never plans.', inputSchema: { path: z.string().describe('folder/channel'), body: z.string().optional().describe(BODY), date: z.string().optional().describe('Date and time in the installation time zone, 2026-12-11T09:00'), media: MEDIA, revision: z.string().optional().describe('The revision you read; refused if the post changed since'), manual: z.literal(true).optional() } },
+    { description: 'Change the body, the date, the media or a mix of one channel file of a draft. A media file with a name already in the post folder replaces it (also for other variants that use it). Refuses planned or posted posts, and never plans.', inputSchema: { path: z.string().describe('folder/channel'), body: z.string().optional().describe(BODY), date: z.string().optional().describe('Date and time in the installation time zone, 2026-12-11T09:00'), media: MEDIA, revision: z.string().optional().describe('The revision you read; refused if the post changed since'), manual: z.literal(true).optional() } },
     (input) => run('update_draft', input.path, () => updateDraft(ctx, input))()
   );
   server.registerTool(
     'add_variant',
     { description: 'Add a channel file to an existing draft post. Replies of other variants are not copied.', inputSchema: { path: z.string().describe('The post folder'), channel: z.string(), body: z.string().describe(BODY), media: MEDIA, manual: z.literal(true).optional() } },
     (input) => run('add_variant', `${input.path} ${input.channel}`, () => addVariantTo(ctx, input))()
+  );
+  server.registerTool(
+    'delete_draft',
+    { description: 'Delete a draft: one channel file as folder/channel, or the whole post folder. Refuses anything planned, posted or ever planned.', inputSchema: { path: z.string().describe('folder or folder/channel'), revision: z.string().optional().describe('For a channel file: the revision you read; refused if it changed since') } },
+    (input) => run('delete_draft', input.path, () => deleteDraft(ctx, input))()
   );
   return server;
 }

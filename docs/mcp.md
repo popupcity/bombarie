@@ -1,6 +1,6 @@
 # MCP server (spec; round 1 built)
 
-Status, 2026-12-10: round 1 is built: the `draft` scope only (`list_channels`, `list_posts`, `get_post`, `create_draft`, `update_draft`, `add_variant`). `schedule_post`, `unschedule_post` and the `schedule` scope are not built. Differences from this spec: tokens are made by admins in Settings (the page is admin-only) and act as that admin; the tools return `problems` (the same errors and warnings the editor shows) instead of refusing a draft over them; the server is stateless JSON over POST, so GET answers 405; `list_posts` also returns `unreadable`, the posts the editor lists as errors (for example an unknown `[[Name]]`), because those are not in the list.
+Status, 2026-12-10: round 1 is built: the `draft` scope only (`list_channels`, `list_posts`, `get_post`, `create_draft`, `update_draft`, `add_variant`, `delete_draft`). `schedule_post`, `unschedule_post` and the `schedule` scope are not built. Differences from this spec: tokens are made by admins in Settings (the page is admin-only) and act as that admin; the tools return `problems` (the same errors and warnings the editor shows) instead of refusing a draft over them; the server is stateless JSON over POST, so GET answers 405; `list_posts` also returns `unreadable`, the posts the editor lists as errors (for example an unknown `[[Name]]`), because those are not in the list.
 
 ## Why
 
@@ -49,11 +49,12 @@ engineering. The repo's own `AGENTS.md` is for product developers, not this.
 | `get_post` | draft | One post file: frontmatter, body, media list, state |
 | `create_draft` | draft | New post folder + one file per channel + media, no `status` |
 | `add_variant` | draft | Add a channel file to an existing draft post |
-| `update_draft` | draft | Replace the body, change the date, or both, of a draft; refuses planned or posted |
+| `update_draft` | draft | Replace the body, the date, the media or a mix of a draft; refuses planned or posted |
+| `delete_draft` | draft | Delete one channel file or a whole draft folder; refuses anything planned, posted or ever planned |
 | `schedule_post` | schedule | Set `date` + `status: planned` on a draft |
 | `unschedule_post` | schedule | Remove `status`, back to draft |
 
-No delete tool in v1. No tool touches `config/`, tokens or channel setup.
+The only delete is `delete_draft` (2026-12-12): drafts that were never planned and have no state, a channel file with an optional revision check, or a whole folder; the last file of a post needs the folder. No tool posts or touches `config/`, tokens or channel setup.
 
 `create_draft` input: `channels` (a list of `{ channel, body }`, one variant
 file per entry, for example `[{ "channel": "pop-linkedin", "body": "..." }]`), `title`, optional `date` (date and time such as `2026-12-11T09:00`, in the installation's time zone; day-only is refused; the post stays a draft), `media`: up to 10 files as `{ filename, content_base64 }`, 25 MB
@@ -65,7 +66,7 @@ the UI, it does not copy replies from another variant.
 Bodies are plain text, not markdown: `**` and `![[` are refused, and
 `[[Name]]` is the only link form. Media are referenced as `![](01.jpg)`
 lines under the text they belong to. Replies after a `---` separator are
-part of the body and agents may write them (`---` starts a reply, `--- <person>-linkedin` names another personal LinkedIn channel as its author, `--- +1h` delays it, and `![](file.jpg)` or `[link](https://...)` lines belong to the part they are under; the tool descriptions say so too). `create_draft`, `update_draft` and `add_variant` all take `media` (base64 files for the post folder); where a picture shows is decided only by the `![](file.jpg)` lines in the body, so a post and its replies can each have their own, and a name that is already in the folder is refused. A picture the body names but nobody uploaded comes back in `problems`, and so do the platform's own rules (a reply with a picture needs Threads; LinkedIn takes none in a comment); `update_draft` replaces the
+part of the body and agents may write them (`---` starts a reply, `--- <person>-linkedin` names another personal LinkedIn channel as its author, `--- +1h` delays it, and `![](file.jpg)` or `[link](https://...)` lines belong to the part they are under; the tool descriptions say so too). `create_draft`, `update_draft` and `add_variant` all take `media` (base64 files for the post folder); where a picture shows is decided only by the `![](file.jpg)` lines in the body, so a post and its replies can each have their own, and `create_draft` and `add_variant` refuse a name that is already in the folder, while `update_draft` replaces the file (also for other variants that use it), which is how an agent revises slides. A picture the body names but nobody uploaded comes back in `problems`, and so do the platform's own rules (a reply with a picture needs Threads; LinkedIn takes none in a comment); `update_draft` replaces the
 whole body, replies included. Typed variants (story, note) are settable per
 variant, same as in the UI. `manual: true` may be set with the `draft` scope
 (it only means a reminder, never an automatic post) but removing it, which
@@ -116,3 +117,4 @@ This rule also belongs in the `create_draft` tool description, because
 that is where an agent decides. Documentation alone is not enough: an
 agent that knows `add_variant` exists can still create a second folder
 if nothing at the decision point says not to.
+One story is one post folder (2026-12-12): the `create_draft` description says so, and a second `create_draft` whose title shares at least 75% of its words with an existing folder (the shorter title counts) comes back with a `problem` naming that folder and pointing at `add_variant`. It is a hint on word overlap, not a block; a different story with a similar title gets the same hint and the agent can ignore it.

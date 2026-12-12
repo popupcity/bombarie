@@ -12,3 +12,10 @@ export function folderTitle(folder: string): string {
 export function campaignTitle(folder: string, titles: (string | undefined)[]): string {
   return titles.find((title) => title !== undefined && title.trim() !== '')?.trim() ?? folderTitle(folder);
 }
+
+export const firstUrl = (text: string): string | undefined => text.match(/https?:\/\/[^\s<>"]+/)?.[0].replace(/[.,;:!?)\]'"]+$/, '');
+
+export const endsWord = (event: Event): boolean => {
+  const typed = event as InputEvent;
+  return typed.inputType === 'insertFromPaste' || typed.inputType === 'insertLineBreak' || (typed.inputType === 'insertText' && typed.data === ' ');
+};

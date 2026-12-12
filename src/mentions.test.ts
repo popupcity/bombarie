@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { fromEdit, suggest, toEdit, triggerAt } from './mentions.ts';
+import { fromEdit, mentionText, suggest, toEdit, triggerAt } from './mentions.ts';
 import type { Entities } from './mentions.ts';
 
 const entities: Entities = new Map([
@@ -54,4 +54,13 @@ test('the [[ trigger stops at ]]', () => {
   assert.deepEqual(triggerAt('Zie [[Pop-U', 11, 'wiki'), { start: 4, query: 'Pop-U' });
   assert.equal(triggerAt('Zie [[Poppo]] en', 16, 'wiki'), null);
   assert.equal(triggerAt('Zie [Poppo', 10, 'wiki'), null);
+});
+
+test('on Instagram the @ list writes the handle itself, elsewhere the name that becomes [[Name]]', () => {
+  const entity = { name: 'Pop-Up City', slug: 'pop-up-city', instagram: 'popupcity' };
+  assert.equal(mentionText(entity, 'instagram', 'at'), '@popupcity');
+  assert.equal(mentionText(entity, 'linkedin', 'at'), '@Pop-Up City');
+  assert.equal(mentionText({ name: 'Poppo', slug: 'poppo' }, 'instagram', 'at'), '@Poppo');
+  assert.equal(mentionText(entity, 'instagram', 'wiki'), '[[Pop-Up City]]');
+  assert.equal(fromEdit('Met @popupcity', new Map()), 'Met @popupcity');
 });
