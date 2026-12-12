@@ -117,4 +117,5 @@ This rule also belongs in the `create_draft` tool description, because
 that is where an agent decides. Documentation alone is not enough: an
 agent that knows `add_variant` exists can still create a second folder
 if nothing at the decision point says not to.
+
 One story is one post folder (2026-12-12): the `create_draft` description says so, and a second `create_draft` whose title shares at least 75% of its words with an existing folder (the shorter title counts) comes back with a `problem` naming that folder and pointing at `add_variant`. It is a hint on word overlap, not a block; a different story with a similar title gets the same hint and the agent can ignore it.
