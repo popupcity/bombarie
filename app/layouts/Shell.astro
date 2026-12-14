@@ -12,7 +12,7 @@ const { title } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="en" data-theme="social" data-zone={zoneName()} data-scheme={schemeOf(Astro.cookies.get(SCHEME_COOKIE)?.value)} data-rail={Astro.cookies.get(RAIL_COOKIE)?.value === '1' ? '' : undefined} class={HTML_CLASS}>
+<html lang="en" data-theme="bombarie" data-zone={zoneName()} data-scheme={schemeOf(Astro.cookies.get(SCHEME_COOKIE)?.value)} data-rail={Astro.cookies.get(RAIL_COOKIE)?.value === '1' ? '' : undefined} class={HTML_CLASS}>
   <head>
     <AppHead />
     <title>{title} — {brandName}</title>
