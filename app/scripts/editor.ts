@@ -9,7 +9,7 @@ import type { Preview } from '../../src/preview.ts';
 import { dateLabel, postsNow, readiness } from '../../src/plan.ts';
 import { endsWord, firstUrl, sentence } from '../../src/text.ts';
 import { clock, longWhenLabel, parseDate, whenLabel, ymd } from '../../src/time.ts';
-import { coverLabel, isDocument, mediaKind, needsCover } from '../../src/types.ts';
+import { coverLabel, isDocument, linkExcludesMedia, mediaKind, needsCover } from '../../src/types.ts';
 import { pdfCover } from './pdfcover.ts';
 import { videoCover } from './videocover.ts';
 import { PLATFORM_LABEL, type Platform, type PostStatus } from '../../src/types.ts';
@@ -121,16 +121,17 @@ function init(root: HTMLElement) {
     const fields = readFields(raw);
     return fields.ok && fields.images.length > 0;
   };
+  const exclusive = linkExcludesMedia(platform);
   const linkTaken = () => Boolean(link) && link!.value.trim() !== '';
   function lockLink() {
     if (!link) return;
     const withPictures = pictured();
     const withLink = linkTaken();
-    document.getElementById('link-band')!.hidden = (withPictures || sealed) && !withLink;
+    document.getElementById('link-band')!.hidden = ((exclusive && withPictures) || sealed) && !withLink;
     for (const field of document.querySelectorAll<HTMLElement>('#link-band [data-link-field]')) field.hidden = sealed;
     const tile = document.getElementById('image-dropzone');
-    if (tile) tile.hidden = sealed || (withLink && !withPictures);
-    for (const card of mainCards()) card.hidden = withPictures || !card.dataset.valid;
+    if (tile) tile.hidden = sealed || (exclusive && withLink && !withPictures);
+    for (const card of mainCards()) card.hidden = (exclusive && withPictures) || !card.dataset.valid;
   }
   const mainCards = (): HTMLElement[] => [...document.querySelectorAll<HTMLElement>('[data-card]:not([data-reply-link-band] [data-card])')];
   async function showCard() {
@@ -1062,7 +1063,7 @@ function init(root: HTMLElement) {
   body.addEventListener('input', commitBody);
   body.addEventListener('input', (event) => {
     const url = firstUrl(body.value);
-    if (!link || sealed || !url || !endsWord(event) || linkTaken() || pictured()) return;
+    if (!link || sealed || !url || !endsWord(event) || linkTaken() || (exclusive && pictured())) return;
     link.value = url;
     link.dispatchEvent(new Event('input'));
     link.dispatchEvent(new Event('change'));
@@ -1147,7 +1148,7 @@ function init(root: HTMLElement) {
     const wrapper = from?.closest('[data-reply]');
     return wrapper?.querySelector('[data-box-media] label') ? wrapper : undefined;
   };
-  const addTo = (files: File[], reply: Element | undefined) => sealed || (!reply && linkTaken()) ? undefined : void addImages(reply ? files.filter((file) => file.type !== 'application/pdf') : files, reply);
+  const addTo = (files: File[], reply: Element | undefined) => sealed || (!reply && exclusive && linkTaken()) ? undefined : void addImages(reply ? files.filter((file) => file.type !== 'application/pdf') : files, reply);
   const droppable = (file: File): boolean => file.type.startsWith('image/') || $<HTMLInputElement>('image-input').accept.split(',').includes(file.type);
   root.addEventListener('drop', (event) => {
     depth = 0;
