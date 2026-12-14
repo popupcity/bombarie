@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fromCsv, toCsv } from './csv.ts';
-import { collectFacebook, collectInstagram, collectTags, collectStats, collectStories, collectThreads, readStats, statsFile, writeStats } from './stats.ts';
+import { collectFacebook, collectInstagram, collectLinkedin, collectTags, collectStats, collectStories, collectThreads, readStats, statsFile, writeStats } from './stats.ts';
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'social-stats-'));
 const credentials = { accessToken: 'tok', accountId: '178' };
@@ -239,4 +239,55 @@ test('a day of the last month without the split of reach has the month asked aga
   const whole = { reach: '3', reach_followers: '1', reach_others: '2' };
   assert.equal(await asked([{ date: '2026-11-10', reach: '3' }, { date: '2026-11-27', ...whole }]), 3);
   assert.equal(await asked([{ date: '2026-09-01', reach: '3' }, { date: '2026-11-27', ...whole }]), 1);
+});
+
+function linkedinPage() {
+  const root = fresh();
+  mkdirSync(join(root, 'channels'), { recursive: true });
+  writeFileSync(join(root, 'channels', 'channels.yml'), 'pop-page:\n  platform: linkedin\n  kind: organization\n  urn: urn:li:organization:716321\n');
+  const asked: string[] = [];
+  const fetchImpl = (async (url: string, init?: RequestInit) => {
+    asked.push(decodeURIComponent(url.replace('https://api.linkedin.com', '')));
+    assert.equal((init?.headers as Record<string, string>).Authorization, 'Bearer tok');
+    const answer = (body: unknown) => new Response(JSON.stringify(body));
+    if (url.includes('/v2/networkSizes/')) return answer({ firstDegreeSize: 6796 });
+    if (url.includes('organizationalEntityFollowerStatistics')) return answer({ elements: [{ timeRange: { start: Date.parse('2026-12-09T00:00:00Z') }, followerGains: { organicFollowerGain: 5, paidFollowerGain: 2 } }] });
+    if (url.includes('organizationPageStatistics')) return answer({ elements: [{ timeRange: { start: Date.parse('2026-12-10T00:00:00Z') }, totalPageStatistics: { views: { allPageViews: { pageViews: 41 } } } }] });
+    if (url.includes('/rest/posts?')) return answer({ elements: [{ id: 'urn:li:share:7', createdAt: Date.parse('2026-12-11T09:00:00Z'), commentary: 'Hello\nsecond', lifecycleState: 'PUBLISHED', content: { media: {} } }, { id: 'urn:li:ugcPost:8', createdAt: Date.parse('2026-12-01T09:00:00Z'), commentary: 'Older', lifecycleState: 'PUBLISHED' }, { id: 'urn:li:share:9', createdAt: Date.parse('2026-12-02T09:00:00Z'), lifecycleState: 'DRAFT' }] });
+    if (url.includes('organizationalEntityShareStatistics')) return answer({ elements: [{ totalShareStatistics: { impressionCount: 900, uniqueImpressionsCount: 700, likeCount: 12, commentCount: 3, shareCount: 1, clickCount: 20 } }] });
+    return new Response('no', { status: 404 });
+  }) as unknown as typeof fetch;
+  return { root, asked, fetchImpl };
+}
+
+test('a LinkedIn page keeps followers, new followers and views per day, and the numbers of every published post', async () => {
+  const { root, asked, fetchImpl } = linkedinPage();
+  assert.equal(await collectLinkedin(root, 'pop-page', credentials, fetchImpl, new Date('2026-12-13T12:00:00Z')), 0);
+  const days = readStats(root, 'pop-page', 'days');
+  assert.equal(days.find((row) => row.date === '2026-12-13')?.followers, '6796');
+  assert.equal(days.find((row) => row.date === '2026-12-09')?.new_followers, '7');
+  assert.equal(days.find((row) => row.date === '2026-12-10')?.views, '41');
+  const posts = readStats(root, 'pop-page', 'posts');
+  assert.equal(posts.length, 2);
+  const first = posts.find((row) => row.url?.includes('urn%3Ali%3Ashare%3A7'))!;
+  assert.deepEqual([first.type, first.text, first.views, first.reach, first.likes, first.comments, first.shares, first.clicks], ['MEDIA', 'Hello', '900', '700', '12', '3', '1', '20']);
+  assert.ok(asked.some((line) => line.includes('shares=List(urn:li:share:7)')));
+  assert.ok(asked.some((line) => line.includes('ugcPosts[0]=urn:li:ugcPost:8')));
+});
+
+test('a LinkedIn page that is refused stops with LinkedIn\'s answer', async () => {
+  const { root } = linkedinPage();
+  const refused = (async () => new Response('{"code":"ACCESS_DENIED"}', { status: 403 })) as unknown as typeof fetch;
+  await assert.rejects(collectLinkedin(root, 'pop-page', credentials, refused, new Date('2026-12-13T12:00:00Z')), /LinkedIn followers failed \(403\).*ACCESS_DENIED/);
+});
+
+test('only a LinkedIn page is collected, not a person', async () => {
+  const root = fresh();
+  mkdirSync(join(root, 'channels'), { recursive: true });
+  writeFileSync(join(root, 'channels', 'channels.yml'), 'jeroen-linkedin:\n  platform: linkedin\n  kind: person\n  urn: urn:li:person:abc\n');
+  const asked: string[] = [];
+  const fetchImpl = (async (url: string) => (asked.push(url), new Response('{}'))) as unknown as typeof fetch;
+  const channels = (await import('./channels.ts')).loadChannels(root);
+  const problems = await collectStats(root, channels, async () => credentials, fetchImpl, new Date('2026-12-13T12:00:00Z'));
+  assert.deepEqual([problems, asked], [[], []]);
 });

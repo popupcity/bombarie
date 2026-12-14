@@ -1,9 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { loadChannels } from './channels.ts';
 import type { Channels } from './channels.ts';
 import { fromCsv, toCsv } from './csv.ts';
 import { postUrl } from './facebook.ts';
+import { VERSION as LINKEDIN_VERSION, postUrl as linkedinPostUrl } from './linkedin.ts';
 import type { Row } from './csv.ts';
 import { GRAPH, THREADS_GRAPH, graph } from './graph.ts';
 import { hoursOf } from './online.ts';
@@ -28,14 +30,16 @@ export const DAY_COLUMNS = {
   bluesky: ['date', 'followers'],
   instagram: ['date', 'followers', 'new_followers', 'views', 'story_views', 'reach', 'reach_followers', 'reach_others'],
   facebook: ['date', 'followers', 'new_followers', 'views', 'reach'],
-  substack: ['date', 'followers', 'views']
+  substack: ['date', 'followers', 'views'],
+  linkedin: ['date', 'followers', 'new_followers', 'views']
 };
 export const POST_COLUMNS = {
   threads: ['date', 'url', 'type', 'text', ...THREADS_NUMBERS, 'updated'],
   bluesky: ['date', 'url', 'type', 'text', 'likes', 'replies', 'reposts', 'quotes', 'updated'],
   instagram: ['date', 'url', 'type', 'text', 'views', 'reach', 'likes', 'comments', 'saved', 'shares', 'interactions', ...FOLLOW_NUMBERS, 'updated'],
   facebook: ['date', 'url', 'type', 'text', 'views', 'reach', 'likes', 'comments', 'shares', 'clicks', 'updated'],
-  substack: ['date', 'url', 'type', 'text', 'views', 'follows', 'signups', 'subscribes', 'engagement_rate', 'open_rate']
+  substack: ['date', 'url', 'type', 'text', 'views', 'follows', 'signups', 'subscribes', 'engagement_rate', 'open_rate'],
+  linkedin: ['date', 'url', 'type', 'text', 'views', 'reach', 'likes', 'comments', 'shares', 'clicks', 'updated']
 };
 export const STORY_COLUMNS = ['date', 'url', 'type', ...Object.values(STORY_NUMBERS), 'updated', 'post'];
 
@@ -333,6 +337,80 @@ export async function collectFacebook(root: string, channel: string, credentials
   });
 }
 
+const LINKEDIN = 'https://api.linkedin.com';
+const LINKEDIN_BATCH = 25;
+const LINKEDIN_WINDOW_DAYS = 360;
+const LINKEDIN_KINDS: Record<string, string> = { media: 'MEDIA', multiImage: 'IMAGES', article: 'ARTICLE', poll: 'POLL' };
+
+async function linkedinGet(fetchImpl: typeof fetch, token: string, path: string, what: string, finder = false): Promise<Record<string, any>> {
+  const res = await fetchImpl(`${LINKEDIN}${path}`, {
+    headers: { Authorization: `Bearer ${token}`, 'Linkedin-Version': LINKEDIN_VERSION, 'X-Restli-Protocol-Version': '2.0.0', ...(finder && { 'X-RestLi-Method': 'FINDER' }) }
+  });
+  if (!res.ok) {
+    const detail = (await res.text().catch(() => '')).slice(0, 300);
+    const code = res.status === 401 || res.status === 403 ? 'auth' : res.status === 429 ? 'rate' : res.status >= 500 ? 'transient' : 'invalid';
+    throw new ProviderError(`LinkedIn ${what} failed (${res.status}): ${detail}`, code);
+  }
+  return (await res.json()) as Record<string, any>;
+}
+
+const dayOfMs = (time: number): string => new Date(time).toISOString().slice(0, 10);
+
+export async function collectLinkedin(root: string, channel: string, credentials: Credentials, fetchImpl: typeof fetch, now: Date, batch = LINKEDIN_BATCH): Promise<number> {
+  const urn = loadChannels(root)[channel]?.urn;
+  if (!urn) throw new ProviderError('this channel has no organization id; set it on the Channels page', 'invalid');
+  const get = (path: string, what: string, finder = false) => linkedinGet(fetchImpl, credentials.accessToken, path, what, finder);
+  const org = encodeURIComponent(urn);
+  const days = daysOf(root, channel, 'views');
+  const size = await get(`/v2/networkSizes/${org}?edgeType=CompanyFollowedByMember`, 'followers');
+  const today = days.day(ymd(now));
+  if (typeof size.firstDegreeSize === 'number' && !today.followers) today.followers = String(size.firstDegreeSize);
+  const end = Math.floor(now.getTime() / DAY_MS) * DAY_MS;
+  const start = end - (days.first ? BACKFILL_DAYS : OVERLAP_DAYS + 2) * DAY_MS;
+  const span = (to: number) => `(timeRange:(start:${start},end:${to}),timeGranularityType:DAY)`;
+  const gains = await get(`/rest/organizationalEntityFollowerStatistics?q=organizationalEntity&organizationalEntity=${org}&timeIntervals=${span(end - 2 * DAY_MS)}`, 'follower statistics');
+  for (const element of gains.elements ?? []) {
+    const gain = element.followerGains;
+    if (element.timeRange?.start === undefined || !gain) continue;
+    days.day(dayOfMs(element.timeRange.start)).new_followers = String((gain.organicFollowerGain ?? 0) + (gain.paidFollowerGain ?? 0));
+  }
+  const pages = await get(`/rest/organizationPageStatistics?q=organization&organization=${org}&timeIntervals=${span(end)}`, 'page statistics');
+  for (const element of pages.elements ?? []) {
+    const views = element.totalPageStatistics?.views?.allPageViews?.pageViews;
+    if (element.timeRange?.start !== undefined && typeof views === 'number') days.day(dayOfMs(element.timeRange.start)).views = String(views);
+  }
+  await days.save(DAY_COLUMNS.linkedin);
+
+  const listed: { id: string; createdAt?: number; commentary?: string; lifecycleState?: string; content?: Record<string, unknown> }[] = [];
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const answer = await get(`/rest/posts?author=${org}&q=author&count=100&start=${page * 100}&sortBy=CREATED`, 'posts', true);
+    const items = (answer.elements ?? []) as typeof listed;
+    listed.push(...items);
+    if (items.length < 100) break;
+  }
+  const before = kept(root, channel);
+  const posts = listed
+    .filter((item) => item.createdAt !== undefined && (item.lifecycleState === undefined || item.lifecycleState === 'PUBLISHED'))
+    .map((item) => {
+      const url = linkedinPostUrl(item.id);
+      const kind = Object.keys(item.content ?? {})[0];
+      const row: Row = { ...before.get(url), date: new Date(item.createdAt!).toISOString(), url, type: kind ? (LINKEDIN_KINDS[kind] ?? kind.toUpperCase()) : 'TEXT_POST', text: firstLine(item.commentary) };
+      return { listed: { id: item.id } as Listed, row };
+    });
+  return refresh(root, channel, POST_COLUMNS.linkedin, posts, now, 28, batch, async (id, row) => {
+    if (now.getTime() - Date.parse(row.date!) > LINKEDIN_WINDOW_DAYS * DAY_MS) return;
+    const which = id.startsWith('urn:li:ugcPost:') ? `ugcPosts[0]=${encodeURIComponent(id)}` : `shares=List(${encodeURIComponent(id)})`;
+    const answer = await get(`/rest/organizationalEntityShareStatistics?q=organizationalEntity&organizationalEntity=${org}&${which}`, 'post statistics');
+    const found = answer.elements?.[0]?.totalShareStatistics ?? {};
+    row.views = String(found.impressionCount ?? 0);
+    row.reach = String(found.uniqueImpressionsCount ?? found.uniqueImpressionsCounts ?? 0);
+    row.likes = String(found.likeCount ?? 0);
+    row.comments = String(found.commentCount ?? 0);
+    row.shares = String(found.shareCount ?? 0);
+    row.clicks = String(found.clickCount ?? 0);
+  });
+}
+
 const AUDIENCE_DAYS = 7;
 const AUDIENCE_COLUMNS = ['date', 'kind', 'place', 'count'];
 export const PLACE_KINDS = ['country', 'city'] as const;
@@ -476,7 +554,8 @@ interface Job {
 }
 
 const JOBS: Partial<Record<Platform, Record<string, Job>>> = {
-  website: { statistics: { every: 'day', run: (...args) => collectUmami(...args) } },
+  website: { statistics: { every: 'day', run: (root, channel, credentials, fetchImpl, now) => collectUmami(root, channel, credentials, fetchImpl, now) } },
+  linkedin: { statistics: { every: 'day', run: collectLinkedin } },
   facebook: { statistics: { every: 'day', run: collectFacebook }, tags: { every: 'day', run: (root, channel, credentials, fetchImpl) => collectTags('facebook', root, channel, credentials, fetchImpl) }, audience: { every: 'day', run: collectFacebookAudience } },
   bluesky: { statistics: { every: 'day', run: collectBluesky } },
   threads: { statistics: { every: 'day', run: collectThreads }, audience: { every: 'day', run: collectThreadsAudience } },
@@ -496,6 +575,7 @@ export async function collectStats(root: string, channels: Channels, credentials
   const problems: string[] = [];
   try {
     for (const [name, channel] of Object.entries(channels)) {
+      if (channel.platform === 'linkedin' && (channel.kind !== 'organization' || !channel.urn)) continue;
       for (const [kind, job] of Object.entries(JOBS[channel.platform] ?? {})) {
         const key = `${root}\n${name}\n${kind}`;
         const wait = next.get(key);

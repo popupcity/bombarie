@@ -1,7 +1,7 @@
 import { isDocument, isVideo, ProviderError } from './types.ts';
 import type { Channel, Credentials, Post, Provider, ReplyResult, SendContext, SendResult, Tag } from './types.ts';
 
-const VERSION = '202609';
+export const VERSION = '202609';
 const COMMENTS = 'https://api.linkedin.com/v2/socialActions';
 const TAGGED_COMMENTS = 'https://api.linkedin.com/rest/socialActions';
 export const MAX_CHARS = 3000;
@@ -51,7 +51,7 @@ function urnProblem(channel: Channel): string | null {
   return organization ? `this channel needs an organization ID starting with ${prefix}` : 'this channel is not linked to a LinkedIn profile yet; use Connect on the Channels page';
 }
 
-function postUrl(id: string): string {
+export function postUrl(id: string): string {
   return `https://www.linkedin.com/feed/update/${encodeURIComponent(id)}/`;
 }
 
