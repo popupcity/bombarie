@@ -31,7 +31,7 @@ export function isPrivateAddress(ip: string): boolean {
   return lower === '::1' || lower === '::' || lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe8') || lower.startsWith('fe9') || lower.startsWith('fea') || lower.startsWith('feb');
 }
 
-const defaultLookup = async (host: string): Promise<string[]> => (await dnsLookup(host, { all: true })).map((entry) => entry.address);
+export const defaultLookup = async (host: string): Promise<string[]> => (await dnsLookup(host, { all: true })).map((entry) => entry.address);
 
 async function assertPublic(url: URL, lookup: (host: string) => Promise<string[]>): Promise<void> {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('not a web address');
@@ -64,7 +64,7 @@ async function readLimited(response: Response, max: number): Promise<Uint8Array>
   return bytes;
 }
 
-async function get(start: URL, accept: string, max: number, deps: Required<PreviewDeps>): Promise<{ response: Response; url: URL; bytes: Uint8Array } | null> {
+export async function get(start: URL, accept: string, max: number, deps: Required<PreviewDeps>): Promise<{ response: Response; url: URL; bytes: Uint8Array } | null> {
   let url = start;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     await assertPublic(url, deps.lookup);

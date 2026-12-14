@@ -174,6 +174,7 @@ const SOURCES: { label: string; platform: Platform; match: RegExp }[] = [
 export interface Referrer {
   label: string;
   platform?: Platform;
+  host?: string;
   visitors: number;
 }
 
@@ -183,7 +184,7 @@ export function referrersOf(rows: Row[], from: string): Referrer[] {
     if (row.date! < from || !row.source) continue;
     const known = SOURCES.find((source) => source.match.test(row.source!.toLowerCase()));
     const label = known?.label ?? row.source.replace(/^www\./, '');
-    const entry = found.get(label) ?? { label, ...(known && { platform: known.platform }), visitors: 0 };
+    const entry = found.get(label) ?? { label, ...(known ? { platform: known.platform } : { host: label }), visitors: 0 };
     found.set(label, { ...entry, visitors: entry.visitors + Number(row.visitors || 0) });
   }
   return [...found.values()].sort((a, b) => b.visitors - a.visitors || a.label.localeCompare(b.label));

@@ -19,7 +19,7 @@ const { sources } = Astro.props;
   <Card as="ul" variant="bare" class="divide-y divide-line">
     {sources.map((source) => (
       <li class="flex items-center gap-3 p-4 md:p-6">
-        {source.platform ? <PlatformMark platform={source.platform} class="size-6" /> : <span class="flex size-6 shrink-0 items-center justify-center text-ink-soft"><Icon name="link-simple" /></span>}
+        {source.platform ? <PlatformMark platform={source.platform} class="size-6" /> : <span class="relative flex size-6 shrink-0 items-center justify-center text-ink-soft"><Icon name="link-simple" />{source.host && <img src={`/icon/${encodeURIComponent(source.host)}`} alt="" loading="lazy" class="absolute inset-0 size-6 rounded-sm bg-page object-contain" onerror="this.remove()" />}</span>}
         <Text as="span" variant="small" class="min-w-0 flex-1 truncate">{source.label}</Text>
         <span class="shrink-0 tabular-nums">{source.visitors.toLocaleString('en-GB')}</span>
       </li>
