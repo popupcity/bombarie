@@ -47,7 +47,7 @@ export interface StoryLinkDeps {
   store: StateStore;
   posts: Post[];
   fetch: typeof fetch;
-  picture: (post: Post) => Promise<Uint8Array | undefined>;
+  picture: (post: Post, index?: number) => Promise<Uint8Array | undefined>;
   compare: (story: Uint8Array, own: Uint8Array) => Promise<number>;
 }
 
@@ -70,11 +70,29 @@ export async function linkStories(root: string, channel: string, live: LiveStory
   for (const story of live) {
     const row = rows.find((found) => found.url === story.url);
     if (!row || row.post || taken.has(story.url) || !story.url.startsWith('https://') || !story.picture?.startsWith('https://')) continue;
-    const close = open.filter((candidate) => near(candidate, Date.parse(story.at)));
-    if (close.length === 0) continue;
+    const at = Date.parse(story.at);
+    const close = open.filter((candidate) => near(candidate, at));
+    const more = own.filter((candidate) => candidate.state?.status === 'posted' && candidate.state.url && candidate.post.images.length > 1 && near(candidate, at));
+    if (close.length === 0 && more.length === 0) continue;
     const answer = await deps.fetch(story.picture);
     if (!answer.ok) continue;
     const seen = new Uint8Array(await answer.arrayBuffer());
+    if (close.length === 0) {
+      const scored: { of: Candidate; score: number }[] = [];
+      for (const candidate of more) {
+        let score = 0;
+        for (let index = 1; index < candidate.post.images.length; index++) {
+          const picture = await deps.picture(candidate.post, index).catch(() => undefined);
+          if (picture) score = Math.max(score, await deps.compare(seen, picture));
+        }
+        scored.push({ of: candidate, score });
+      }
+      const extra = winnerOf(scored);
+      if (!extra) continue;
+      row.post = extra.post.id;
+      linked.push(extra.post.id);
+      continue;
+    }
     const scored: { of: Candidate; score: number }[] = [];
     for (const candidate of close) {
       const picture = await deps.picture(candidate.post).catch(() => undefined);

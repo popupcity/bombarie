@@ -71,13 +71,14 @@ const picked = measured.filter((channel) => !hidden.has(channel.info.name));
 const accounts = picked.map((channel) => ({ days: channel.days, posts: channel.posts, platform: channel.info.platform }));
 const people = picked.map((channel) => followersOf(channel.days, from));
 const counted = people.filter((found) => found.followers !== null);
+const followerPoints = followerLine(accounts, from);
 const followers = {
   value: counted.length > 0 ? counted.reduce((total, found) => total + found.followers!, 0) : null,
-  change: counted.length > 0 && counted.every((found) => found.change !== null) ? counted.reduce((total, found) => total + found.change!, 0) : null
+  change: followerPoints.length > 1 ? followerPoints.at(-1)!.value - followerPoints[0]!.value : null
 };
 const views = viewTotal(accounts, from, earlier);
 const spread = passedOn(accounts, from, earlier);
-const trends = { followers: followerLine(accounts, from), views: summed(accounts, 'views', from), spread: passedOnLine(accounts, from, ymd(now)) };
+const trends = { followers: followerPoints, views: summed(accounts, 'views', from), spread: passedOnLine(accounts, from, ymd(now)) };
 const unit = UNITS[range];
 const take = metric === 'followers' ? 'last' : 'sum';
 const column: Daily = metric === 'new' ? 'reach_others' : metric === 'reach' ? 'reach' : 'views';
@@ -147,12 +148,21 @@ const infoOf = new Map(toggles.map((info) => [info.name, info]));
 
 const made = new Map<string, { href: string; text: string; image?: string }>();
 const written = readPosts(root, channels).posts;
+const madeOf = new Map<string, { href: string; text: string; image?: string }>();
 for (const post of written) {
   const state = await states.get(post.id);
-  if (state?.status !== 'posted' || !state.url) continue;
+  if (state?.status !== 'posted') continue;
   const [folder = ''] = post.id.split('/');
   const first = post.images[0];
-  made.set(state.url, { href: postHref(post.id), text: post.text || titleOf(post, written) || '', ...(first && { image: `/img/${encodeURIComponent(folder)}/${encodeURIComponent(needsCover(first) ? `${first}.cover.jpg` : first)}?size=96` }) });
+  const info = { href: postHref(post.id), text: post.text || titleOf(post, written) || '', ...(first && { image: `/img/${encodeURIComponent(folder)}/${encodeURIComponent(needsCover(first) ? `${first}.cover.jpg` : first)}?size=96` }) };
+  madeOf.set(post.id, info);
+  if (state.url) made.set(state.url, info);
+}
+for (const channel of picked) {
+  for (const row of channel.stories) {
+    const info = row.post ? madeOf.get(row.post) : undefined;
+    if (info && row.url && !made.has(row.url)) made.set(row.url, info);
+  }
 }
 
 const posted = new Map<string, ReturnType<typeof momentsOf>>();

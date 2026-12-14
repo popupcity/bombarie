@@ -4,8 +4,8 @@ import sharp from 'sharp';
 import { needsCover } from '../../src/types.ts';
 import type { Post } from '../../src/types.ts';
 
-export async function thumbnail(root: string, post: Post): Promise<Uint8Array | undefined> {
-  const first = post.images[0];
+export async function thumbnail(root: string, post: Post, index = 0): Promise<Uint8Array | undefined> {
+  const first = post.images[index];
   if (!first) return undefined;
   const name = needsCover(first) && !first.endsWith('.cover.jpg') ? `${first}.cover.jpg` : first;
   const bytes = await readFile(join(root, 'posts', post.id.split('/')[0] ?? '', name));

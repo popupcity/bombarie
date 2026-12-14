@@ -88,3 +88,25 @@ test('a story can be unlinked and linked again, the post stays posted and the ap
   await relinkStory(store, 'a/ig-story.md', true);
   assert.deepEqual(await store.get('a/ig-story.md'), linked);
 });
+
+test('a later story of a post with several pictures is remembered by its post', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'story-'));
+  const second = 'https://instagram.com/stories/x/2';
+  await writeStats(statsFile(root, 'ig', 'stories'), STORY_COLUMNS, [
+    { date: at, url, type: 'IMAGE', views: '40' },
+    { date: at, url: second, type: 'IMAGE', views: '30' }
+  ]);
+  const store = fileStore(root);
+  const own = story('a/ig-story.md', { images: ['01.jpg', '02.jpg'] });
+  await store.create(own.id, { status: 'posted', at: '2026-11-29T19:48:21.000Z', remoteId: 'manual', url });
+  const linked = await linkStories(root, 'ig', [{ url: second, at, picture: 'https://cdn.test/2.jpg' }], {
+    store,
+    posts: [own],
+    fetch: (async () => new Response(new Uint8Array([1]))) as typeof fetch,
+    picture: async (_post, index = 0) => new Uint8Array([index]),
+    compare: async (_story, picture) => (picture[0] === 1 ? 0.93 : 0.1)
+  });
+  assert.deepEqual(linked, ['a/ig-story.md']);
+  assert.equal(readStats(root, 'ig', 'stories')[1]?.post, 'a/ig-story.md');
+  assert.equal((await store.get(own.id) as { url: string }).url, url);
+});

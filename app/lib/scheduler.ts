@@ -32,7 +32,7 @@ async function tick(): Promise<void> {
   const outcomes = await run(posts, deps);
   for (const later of await runLater(posts, deps, busy)) if (later.message) console.error(`replies of ${later.id}: ${later.message}`);
   await refreshFeeds(root, deps.channels, fetch, now);
-  const stories = (channel: string, live: Parameters<typeof linkStories>[2]) => linkStories(root, channel, live, { store: deps.store, posts, fetch, picture: (post) => thumbnail(root, post), compare });
+  const stories = (channel: string, live: Parameters<typeof linkStories>[2]) => linkStories(root, channel, live, { store: deps.store, posts, fetch, picture: (post, index) => thumbnail(root, post, index), compare });
   void collectStats(root, deps.channels, deps.credentials, fetch, now, stories).then((problems) => {
     for (const problem of problems) console.error(`statistics: ${problem}`);
   });
