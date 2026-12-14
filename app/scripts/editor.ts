@@ -197,11 +197,40 @@ function init(root: HTMLElement) {
   }
 
   const FIT = 'block h-32 w-auto min-w-24 sm:h-40 max-w-72 object-cover';
+  const repairs = new Map<string, Promise<number | null>>();
+  const repairCover = (name: string): Promise<number | null> => {
+    const known = repairs.get(name);
+    if (known) return known;
+    const work = (async () => {
+      const base = `/img/${encodeURIComponent(folder)}/`;
+      const source = await fetch(`${base}${encodeURIComponent(name)}`);
+      if (!source.ok) return null;
+      const file = new File([await source.blob()], name);
+      const cover = await (isDocument(name) ? pdfCover(file) : videoCover(file));
+      if (!cover) return null;
+      const saved = await fetch(`${base}${encodeURIComponent(`${name}.cover.jpg`)}`, { method: 'PUT', body: cover });
+      return saved.ok ? Date.now() : null;
+    })().catch(() => null);
+    repairs.set(name, work);
+    return work;
+  };
   const pdfPage = (name: string, extra = '', zoom = false, fit = false) => {
     const fallback = () => h('div', { class: `grid ${fit ? 'size-32 sm:size-40' : zoom ? 'aspect-square w-full' : 'aspect-[3/4] w-full'} place-items-center bg-track p-2 text-center text-xs break-all text-ink-soft ${extra}` }, name);
     const cover = h('img', { src: `/img/${encodeURIComponent(folder)}/${encodeURIComponent(`${name}.cover.jpg`)}?w=640`, alt: '', class: `${fit ? FIT : `block w-full ${zoom ? 'aspect-square object-cover' : 'h-auto object-contain'}`} ${extra}` });
-    cover.addEventListener('error', () => cover.replaceWith(fallback()), { once: true });
     const url = `/img/${encodeURIComponent(folder)}/${encodeURIComponent(name)}`;
+    cover.addEventListener(
+      'error',
+      () => {
+        const stand = fallback();
+        cover.replaceWith(stand);
+        void repairCover(name).then((made) => {
+          if (!made) return;
+          cover.src = `${cover.src.split('&v=')[0]}&v=${made}`;
+          stand.replaceWith(cover);
+        });
+      },
+      { once: true }
+    );
     return h('div', { class: 'relative', ...(zoom && { 'data-full': url, 'data-full-kind': mediaKind(name), 'data-full-set': 'editor' }) }, cover, h('span', { class: 'absolute bottom-2 left-2 rounded-sm bg-veil px-2 py-1 text-xs text-white' }, coverLabel(name)));
   };
 

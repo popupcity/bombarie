@@ -40,11 +40,11 @@ test('shared and saved count the posts of the period that were passed on against
   assert.equal(passedOn(spread, '', '').change, null);
 });
 
-test('the follower line starts once every account was measured, and carries the last count of each on', () => {
-  assert.deepEqual(followerLine(accounts, ''), [{ date: '2026-11-27', value: 151 }]);
+test('the follower line starts with the first measurement of any account, holds a late account at its first count before that, and carries the last count of each on', () => {
+  assert.deepEqual(followerLine(accounts, ''), [{ date: '2026-11-26', value: 150 }, { date: '2026-11-27', value: 151 }]);
   const counted = (...days: [string, number][]) => ({ platform: 'instagram' as const, posts: [], days: days.map(([date, followers]) => ({ date, followers: String(followers) })) });
   const two = [counted(['2026-11-01', 10], ['2026-11-04', 12]), counted(['2026-11-02', 100], ['2026-11-03', 101], ['2026-11-06', 105])];
-  assert.deepEqual(followerLine(two, '').map((point) => [point.date, point.value]), [['2026-11-02', 110], ['2026-11-03', 111], ['2026-11-04', 113], ['2026-11-06', 117]]);
+  assert.deepEqual(followerLine(two, '').map((point) => [point.date, point.value]), [['2026-11-01', 110], ['2026-11-02', 110], ['2026-11-03', 111], ['2026-11-04', 113], ['2026-11-06', 117]]);
   assert.deepEqual(followerLine(two, '2026-11-05'), [{ date: '2026-11-06', value: 117 }]);
 });
 test('a channel without views does not take the change in views away', () => {

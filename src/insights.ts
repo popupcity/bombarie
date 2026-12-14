@@ -74,8 +74,7 @@ export function othersShare(days: Row[], from: string): number | null {
 export function followerLine(accounts: Account[], from: string): Point[] {
   const lines = accounts.map((account) => series(account.days, 'followers')).filter((line) => line.length > 0);
   if (lines.length === 0) return [];
-  const started = lines.map((line) => line[0]!.date).sort().at(-1)!;
-  const dates = [...new Set(lines.flatMap((line) => line.map((point) => point.date)))].filter((date) => date >= from && date >= started).sort();
+  const dates = [...new Set(lines.flatMap((line) => line.map((point) => point.date)))].filter((date) => date >= from).sort();
   const at = lines.map(() => 0);
   return dates.map((date) => ({
     date,
