@@ -1353,6 +1353,24 @@ function init(root: HTMLElement) {
     $('conflict').hidden = true;
     void submit();
   });
+  const WATCH_MS = 10_000;
+  async function watch() {
+    if (document.hidden || sending || !$('conflict').hidden || root.dataset.posting !== undefined) return;
+    try {
+      const response = await fetch(api, { cache: 'no-store' });
+      if (!response.ok || sending) return;
+      const data = (await response.json()) as { revision?: string };
+      if (!data.revision || data.revision === revision || !$('conflict').hidden) return;
+      theirs = data.revision;
+      $('conflict').hidden = false;
+      overwrite.hidden = false;
+      tell('This file changed elsewhere. Your text is kept here.', 'warn');
+    } catch {
+      return;
+    }
+  }
+  setInterval(() => void watch(), WATCH_MS);
+  document.addEventListener('visibilitychange', () => void watch());
   $('reload').addEventListener('click', () => {
     savedRaw = raw;
     localStorage.removeItem(draftKey);

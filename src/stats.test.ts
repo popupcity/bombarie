@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fromCsv, toCsv } from './csv.ts';
-import { collectFacebook, collectInstagram, collectLinkedin, collectLinkedinAudience, collectTags, collectStats, collectStories, collectThreads, readStats, statsFile, writeStats } from './stats.ts';
+import { collectFacebook, collectInstagram, collectLinkedin, cityOfRegion, collectLinkedinAudience, countryCode, collectTags, collectStats, collectStories, collectThreads, readStats, statsFile, writeStats } from './stats.ts';
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'social-stats-'));
 const credentials = { accessToken: 'tok', accountId: '178' };
@@ -316,8 +316,16 @@ test('a LinkedIn page keeps its followers by country and region, with the place 
   await collectLinkedinAudience(root, 'pop-page', credentials, fetchImpl, now);
   assert.deepEqual(
     readStats(root, 'pop-page', 'audience').map((row) => [row.kind, row.place, row.count]),
-    [['city', 'Amsterdam, North Holland, Netherlands', '30'], ['country', 'Netherlands', '100'], ['country', 'Belgium', '5']]
+    [['city', 'Amsterdam, North Holland, Netherlands', '30'], ['country', 'NL', '100'], ['country', 'BE', '5']]
   );
   await collectLinkedinAudience(root, 'pop-page', credentials, fetchImpl, now);
   assert.equal(asked.length, 2);
+});
+
+test('LinkedIn countries become codes and its regions become cities, or nothing', () => {
+  assert.deepEqual(['Netherlands', 'United Kingdom', 'Atlantis'].map(countryCode), ['NL', 'GB', 'Atlantis']);
+  assert.deepEqual(
+    ['Berlin Metropolitan Area', 'Greater Milan Metropolitan Area', 'Greater Istanbul', 'Greater Sydney Area', 'Zürich Metropolitan Area', 'Mumbai Metropolitan Region', 'The Randstad, Netherlands', 'San Francisco Bay Area', 'Amsterdam, North Holland, Netherlands'].map(cityOfRegion),
+    ['Berlin', 'Milan', 'Istanbul', 'Sydney', 'Zürich', 'Mumbai', null, null, 'Amsterdam, North Holland, Netherlands']
+  );
 });

@@ -5,6 +5,12 @@ import { relinkIdeas } from '../../../../src/ideas.ts';
 import { rearm } from '../../../../src/state.ts';
 import { content, json, loadConnections, root, states } from '../../../lib/data.ts';
 
+export const GET: APIRoute = async ({ params }) => {
+  const [folder = '', base = ''] = (params.path ?? '').split('/').map(decodeURIComponent);
+  const current = await content.read(`posts/${folder}/${base}.md`);
+  return current ? json({ revision: current.revision }) : json({ error: 'not found' }, 404);
+};
+
 export const POST: APIRoute = async ({ params, request, locals }) => {
   const [folder = '', base = ''] = (params.path ?? '').split('/').map(decodeURIComponent);
   const payload: unknown = await request.json().catch(() => null);

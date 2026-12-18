@@ -446,6 +446,31 @@ async function demographics(root: string, channel: string, now: Date, ask: (kind
 
 const LINKEDIN_PLACES = 25;
 
+let codes: Map<string, string> | undefined;
+export function countryCode(name: string): string {
+  if (!codes) {
+    const names = new Intl.DisplayNames('en', { type: 'region' });
+    codes = new Map();
+    for (const first of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+      for (const second of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') {
+        const code = `${first}${second}`;
+        const label = names.of(code);
+        if (label && label !== code && !codes.has(label.toLowerCase())) codes.set(label.toLowerCase(), code);
+      }
+    }
+  }
+  return codes.get(name.trim().toLowerCase()) ?? name;
+}
+
+export function cityOfRegion(name: string): string | null {
+  const city = name
+    .replace(/^(the|greater)\s+/i, '')
+    .replace(/\s+(metropolitan\s+)?(area|region)$/i, '')
+    .replace(/\s+metropolitan$/i, '')
+    .trim();
+  return city && !/\b(randstad|bay|region|area|metropolitan|valley)\b/i.test(city) ? city : null;
+}
+
 export async function collectLinkedinAudience(root: string, channel: string, credentials: Credentials, fetchImpl: typeof fetch, now: Date): Promise<void> {
   if (measuredLately(readStats(root, channel, 'audience').at(-1)?.date, now, 1)) return;
   const urn = loadChannels(root)[channel]?.urn;
@@ -467,7 +492,8 @@ export async function collectLinkedinAudience(root: string, channel: string, cre
   for (const kind of PLACE_KINDS) {
     for (const item of lists[kind]) {
       const place = named.results?.[item.geo.split(':').pop() ?? '']?.defaultLocalizedName?.value;
-      if (typeof place === 'string' && place) rows.push({ date: ymd(now), kind, place, count: String(item.count) });
+      const clean = typeof place !== 'string' || !place ? null : kind === 'country' ? countryCode(place) : cityOfRegion(place);
+      if (clean) rows.push({ date: ymd(now), kind, place: clean, count: String(item.count) });
     }
   }
   if (rows.length > 0) await saveAudience(root, channel, rows);
