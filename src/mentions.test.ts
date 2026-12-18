@@ -64,3 +64,11 @@ test('on Instagram the @ list writes the handle itself, elsewhere the name that 
   assert.equal(mentionText(entity, 'instagram', 'wiki'), '[[Pop-Up City]]');
   assert.equal(fromEdit('Met @popupcity', new Map()), 'Met @popupcity');
 });
+
+test('an Instagram handle in the text is the same mention on any platform, and Instagram shows it as the handle', () => {
+  const entities: Entities = new Map([['poppo', { name: 'PoPPo', slug: 'poppo', instagram: 'poppo.nu' }]]);
+  assert.equal(fromEdit('Met @poppo.nu en @PoPPo.', entities), 'Met [[PoPPo]] en [[PoPPo]].');
+  assert.equal(toEdit('Met [[PoPPo]]', entities, 'instagram'), 'Met @poppo.nu');
+  assert.equal(toEdit('Met [[PoPPo]]', entities, 'facebook'), 'Met @PoPPo');
+  assert.equal(fromEdit('Met @PoPPo.nu en @poppo.nl', entities), 'Met [[PoPPo]] en @poppo.nl');
+});

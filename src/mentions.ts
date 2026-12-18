@@ -46,20 +46,25 @@ const MAX_QUERY = 40;
 export const mentionText = (entity: Entity, platform: string, kind: Trigger): string =>
   kind === 'wiki' ? `[[${entity.name}]]` : platform === 'instagram' && entity.instagram ? `@${entity.instagram}` : `@${entity.name}`;
 
-export function toEdit(body: string, entities: Entities): string {
+export function toEdit(body: string, entities: Entities, platform = ''): string {
   return body.replace(WIKILINK, (match, raw: string) => {
     const entity = entities.get(entityKey(raw));
-    return entity ? `@${entity.name}` : match;
+    return entity ? mentionText(entity, platform, 'at') : match;
   });
 }
 
 const escapeRegExp = (value: string): string => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 export function fromEdit(text: string, entities: Entities): string {
-  const names = [...entities.values()].map((entity) => entity.name).sort((a, b) => b.length - a.length);
+  const owners = new Map<string, Entity>();
+  for (const entity of entities.values()) {
+    owners.set(entityKey(entity.name), entity);
+    if (entity.instagram) owners.set(entityKey(entity.instagram), entity);
+  }
+  const names = [...owners.keys()].sort((a, b) => b.length - a.length);
   if (names.length === 0) return text;
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}._%+-])@(${names.map(escapeRegExp).join('|')})(?![\\p{L}\\p{N}])`, 'giu');
-  return text.replace(pattern, (_, name: string) => `[[${entities.get(entityKey(name))?.name ?? name}]]`);
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}._%+-])@(${names.map(escapeRegExp).join('|')})(?![\\p{L}\\p{N}]|[._][\\p{L}\\p{N}])`, 'giu');
+  return text.replace(pattern, (_, name: string) => `[[${owners.get(entityKey(name))?.name ?? name}]]`);
 }
 
 export function suggest(query: string, entities: Entities, limit = 8): Entity[] {

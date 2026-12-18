@@ -1099,13 +1099,13 @@ function init(root: HTMLElement) {
   }
   function fillBody(text: string) {
     if (!replyBox) {
-      body.value = toEdit(text, entities);
+      body.value = toEdit(text, entities, platform);
       return;
     }
     const [first, ...later] = splitThread(text);
-    body.value = toEdit(first?.text ?? '', entities);
+    body.value = toEdit(first?.text ?? '', entities, platform);
     replyBox.replaceChildren();
-    for (const part of later) addReplyField(toEdit(part.text, entities), part.by, part.images, part.after, part.link);
+    for (const part of later) addReplyField(toEdit(part.text, entities, platform), part.by, part.images, part.after, part.link);
     lockSentReplies();
   }
   body.addEventListener('input', commitBody);
