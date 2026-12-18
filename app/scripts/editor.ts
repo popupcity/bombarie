@@ -22,6 +22,25 @@ import { movable, moving } from './motion.ts';
 import { uploadTile } from './uploads.ts';
 import { toast, toastAfterReload, working } from './toast.ts';
 
+const SCROLL = 'bombarie.scroll';
+
+function reload(): void {
+  sessionStorage.setItem(SCROLL, JSON.stringify({ path: location.pathname, y: scrollY }));
+  location.reload();
+}
+
+try {
+  const kept = JSON.parse(sessionStorage.getItem(SCROLL) ?? 'null') as { path: string; y: number } | null;
+  sessionStorage.removeItem(SCROLL);
+  if (kept?.path === location.pathname) {
+    const back = () => scrollTo({ top: kept.y, behavior: 'instant' });
+    back();
+    addEventListener('load', back, { once: true });
+  }
+} catch {
+  sessionStorage.removeItem(SCROLL);
+}
+
 const MODE_KEY = 'bombarie:editor-mode';
 const IMAGE_MIME = 'application/x-bombarie-image';
 
@@ -342,7 +361,7 @@ function init(root: HTMLElement) {
     }
     toastAfterReload(sentence(`Renamed to ${data.name}`), 'ok');
     leaving = true;
-    location.reload();
+    reload();
   }
 
   const unusedMenu = document.getElementById('unused-menu');
@@ -1116,7 +1135,7 @@ function init(root: HTMLElement) {
       await submit();
       if (!dirty()) {
         await postAction('post-replies');
-        location.reload();
+        reload();
         return;
       }
       stop();
@@ -1289,7 +1308,7 @@ function init(root: HTMLElement) {
       if (now.ok && now.status !== 'draft') await change('draft', statusButton);
       if (posted) {
         leaving = true;
-        location.reload();
+        reload();
       }
     })();
   });
@@ -1298,7 +1317,7 @@ function init(root: HTMLElement) {
       if (posted) {
         await postAction('unmark-posted');
         leaving = true;
-        location.reload();
+        reload();
         return;
       }
       if (statusButton && plan.dataset.mode === 'manual') await change('planned', statusButton);
@@ -1311,7 +1330,7 @@ function init(root: HTMLElement) {
     void (async () => {
       await postAction(storyButton.dataset.story!);
       leaving = true;
-      location.reload();
+      reload();
     })();
   });
   statusOption('posted')?.addEventListener('click', () => {
@@ -1319,7 +1338,7 @@ function init(root: HTMLElement) {
     void (async () => {
       await postAction('mark-posted');
       leaving = true;
-      location.reload();
+      reload();
     })();
   });
   save.addEventListener('click', () => void submit());
@@ -1337,7 +1356,7 @@ function init(root: HTMLElement) {
   $('reload').addEventListener('click', () => {
     savedRaw = raw;
     localStorage.removeItem(draftKey);
-    location.reload();
+    reload();
   });
   $('mode-edit').addEventListener('click', () => show('edit'));
   $('mode-source').addEventListener('click', () => show('source'));
@@ -1392,7 +1411,7 @@ function init(root: HTMLElement) {
     const finish = (text: string, tone: 'ok' | 'bad' | 'warn') => {
       stop();
       toastAfterReload(text, tone);
-      location.reload();
+      reload();
     };
     const poll = async () => {
       if (Date.now() - started > 10 * 60_000) return finish('Posting took too long. Check the platform before trying again.', 'warn');
