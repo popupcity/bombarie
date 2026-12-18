@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fromCsv, toCsv } from './csv.ts';
-import { collectFacebook, collectInstagram, collectLinkedin, collectTags, collectStats, collectStories, collectThreads, readStats, statsFile, writeStats } from './stats.ts';
+import { collectFacebook, collectInstagram, collectLinkedin, collectLinkedinAudience, collectTags, collectStats, collectStories, collectThreads, readStats, statsFile, writeStats } from './stats.ts';
 
 const fresh = () => mkdtempSync(join(tmpdir(), 'social-stats-'));
 const credentials = { accessToken: 'tok', accountId: '178' };
@@ -290,4 +290,34 @@ test('only a LinkedIn page is collected, not a person', async () => {
   const channels = (await import('./channels.ts')).loadChannels(root);
   const problems = await collectStats(root, channels, async () => credentials, fetchImpl, new Date('2026-12-13T12:00:00Z'));
   assert.deepEqual([problems, asked], [[], []]);
+});
+
+test('a LinkedIn page keeps its followers by country and region, with the place names looked up', async () => {
+  const { root } = linkedinPage();
+  const asked: string[] = [];
+  const fetchImpl = (async (url: string) => {
+    asked.push(url);
+    if (url.includes('/v2/geo?')) return new Response(JSON.stringify({ results: { '1': { defaultLocalizedName: { value: 'Netherlands' } }, '2': { defaultLocalizedName: { value: 'Belgium' } }, '3': { defaultLocalizedName: { value: 'Amsterdam, North Holland, Netherlands' } } } }));
+    return new Response(
+      JSON.stringify({
+        elements: [
+          {
+            followerCountsByGeoCountry: [
+              { geo: 'urn:li:geo:2', followerCounts: { organicFollowerCount: 5, paidFollowerCount: 0 } },
+              { geo: 'urn:li:geo:1', followerCounts: { organicFollowerCount: 90, paidFollowerCount: 10 } }
+            ],
+            followerCountsByGeo: [{ geo: 'urn:li:geo:3', followerCounts: { organicFollowerCount: 30 } }]
+          }
+        ]
+      })
+    );
+  }) as unknown as typeof fetch;
+  const now = new Date('2026-12-18T12:00:00Z');
+  await collectLinkedinAudience(root, 'pop-page', credentials, fetchImpl, now);
+  assert.deepEqual(
+    readStats(root, 'pop-page', 'audience').map((row) => [row.kind, row.place, row.count]),
+    [['city', 'Amsterdam, North Holland, Netherlands', '30'], ['country', 'Netherlands', '100'], ['country', 'Belgium', '5']]
+  );
+  await collectLinkedinAudience(root, 'pop-page', credentials, fetchImpl, now);
+  assert.equal(asked.length, 2);
 });

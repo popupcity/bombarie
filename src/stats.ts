@@ -444,6 +444,35 @@ async function demographics(root: string, channel: string, now: Date, ask: (kind
   if (rows.length > 0) await saveAudience(root, channel, rows);
 }
 
+const LINKEDIN_PLACES = 25;
+
+export async function collectLinkedinAudience(root: string, channel: string, credentials: Credentials, fetchImpl: typeof fetch, now: Date): Promise<void> {
+  if (measuredLately(readStats(root, channel, 'audience').at(-1)?.date, now, 1)) return;
+  const urn = loadChannels(root)[channel]?.urn;
+  if (!urn) throw new ProviderError('this channel has no organization id; set it on the Channels page', 'invalid');
+  const get = (path: string, what: string) => linkedinGet(fetchImpl, credentials.accessToken, path, what);
+  const answer = await get(`/rest/organizationalEntityFollowerStatistics?q=organizationalEntity&organizationalEntity=${encodeURIComponent(urn)}`, 'follower audience');
+  const element = answer.elements?.[0] ?? {};
+  const top = (items: { geo?: string; followerCounts?: { organicFollowerCount?: number; paidFollowerCount?: number } }[] | undefined) =>
+    (items ?? [])
+      .flatMap((item) => (item.geo ? [{ geo: item.geo, count: (item.followerCounts?.organicFollowerCount ?? 0) + (item.followerCounts?.paidFollowerCount ?? 0) }] : []))
+      .filter((item) => item.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .slice(0, LINKEDIN_PLACES);
+  const lists = { country: top(element.followerCountsByGeoCountry), city: top(element.followerCountsByGeo) };
+  const ids = [...new Set(Object.values(lists).flatMap((list) => list.map((item) => item.geo.split(':').pop() ?? '')))].filter(Boolean);
+  if (ids.length === 0) return;
+  const named = await get(`/v2/geo?ids=List(${ids.join(',')})`, 'place names');
+  const rows: Placed[] = [];
+  for (const kind of PLACE_KINDS) {
+    for (const item of lists[kind]) {
+      const place = named.results?.[item.geo.split(':').pop() ?? '']?.defaultLocalizedName?.value;
+      if (typeof place === 'string' && place) rows.push({ date: ymd(now), kind, place, count: String(item.count) });
+    }
+  }
+  if (rows.length > 0) await saveAudience(root, channel, rows);
+}
+
 export async function collectAudience(root: string, channel: string, credentials: Credentials, fetchImpl: typeof fetch, now: Date): Promise<void> {
   if (measuredLately(readStats(root, channel, 'audience').at(-1)?.date, now, 1)) return;
   const { user, metrics } = client(credentials, fetchImpl, GRAPH, 'Instagram audience statistics');
@@ -555,7 +584,7 @@ interface Job {
 
 const JOBS: Partial<Record<Platform, Record<string, Job>>> = {
   website: { statistics: { every: 'day', run: (root, channel, credentials, fetchImpl, now) => collectUmami(root, channel, credentials, fetchImpl, now) } },
-  linkedin: { statistics: { every: 'day', run: collectLinkedin } },
+  linkedin: { statistics: { every: 'day', run: collectLinkedin }, audience: { every: 'day', run: collectLinkedinAudience } },
   facebook: { statistics: { every: 'day', run: collectFacebook }, tags: { every: 'day', run: (root, channel, credentials, fetchImpl) => collectTags('facebook', root, channel, credentials, fetchImpl) }, audience: { every: 'day', run: collectFacebookAudience } },
   bluesky: { statistics: { every: 'day', run: collectBluesky } },
   threads: { statistics: { every: 'day', run: collectThreads }, audience: { every: 'day', run: collectThreadsAudience } },
