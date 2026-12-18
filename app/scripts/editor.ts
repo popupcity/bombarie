@@ -1126,9 +1126,10 @@ function init(root: HTMLElement) {
   title.addEventListener('input', () => readFields(raw).ok && edit(withTitle(raw, title.value)));
   title.addEventListener('change', () => {
     clearTimeout(renameTimer);
-    renameTimer = window.setTimeout(() => {
+    renameTimer = window.setTimeout(async () => {
+      while (sending) await new Promise((done) => setTimeout(done, 50));
       const now = readFields(raw);
-      if (sending || !now.ok || now.status === 'planned' || plan.dataset.recorded !== undefined || !$('conflict').hidden) return;
+      if (!now.ok || now.status === 'planned' || plan.dataset.recorded !== undefined || !$('conflict').hidden) return;
       clearTimeout(autosaveTimer);
       void submit(undefined, save, false, true);
     }, 300);
